@@ -315,7 +315,7 @@ struct BoardSummaryView: View {
 /// The hero card's surface. Plain for everyone; for 1st–3rd a rank-card frame in the place's metal:
 /// a bevelled edge that catches light top and bottom, and a soft wash of light falling from the
 /// top edge. Everything stays inside the frame.
-private struct CardChrome: ViewModifier {
+struct CardChrome: ViewModifier {
     let podium: Podium?
     private let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
 
@@ -343,7 +343,7 @@ private struct CardChrome: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     /// One of the podium card's stat chips: a soft capsule, one size for every stat.
     func statChip() -> some View {
         font(.footnote.weight(.bold))
@@ -354,7 +354,7 @@ private extension View {
     }
 }
 
-private extension ContributionWindow {
+extension ContributionWindow {
     /// The rank's title on a podium card.
     var rankTitle: String {
         switch self {
@@ -371,6 +371,8 @@ private extension ContributionWindow {
 struct PodiumTrophy: View {
     let podium: Podium
     let size: CGFloat
+    /// Off for a still image (the share card), which can't run the spring in.
+    var animated = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
 
@@ -386,15 +388,17 @@ struct PodiumTrophy: View {
             }
         }
         .frame(width: size, height: size)
-        .scaleEffect(shown || reduceMotion ? 1 : 0.7)
-        .opacity(shown || reduceMotion ? 1 : 0)
-        .rotationEffect(.degrees(shown || reduceMotion ? 0 : -8))
+        .scaleEffect(shown || still ? 1 : 0.7)
+        .opacity(shown || still ? 1 : 0)
+        .rotationEffect(.degrees(shown || still ? 0 : -8))
         .id(podium)
         .onAppear {
             withAnimation(.spring(duration: 0.65, bounce: 0.38)) { shown = true }
         }
         .accessibilityHidden(true)
     }
+
+    private var still: Bool { reduceMotion || !animated }
 
     private static let cache = NSCache<NSString, UIImage>()
 
@@ -406,7 +410,7 @@ struct PodiumTrophy: View {
     }
 }
 
-private extension Podium {
+extension Podium {
     /// The metal, light to dark, for the frame, rank title and stat marks.
     var metal: [Color] {
         switch self {

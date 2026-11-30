@@ -1,15 +1,19 @@
 import SwiftUI
 
 /// What the Share button opens: swipe between the widget styles, pick Square or Story, and share.
+/// In 1st–3rd place it opens on the trophy rank card.
 struct BoardShareSheet: View {
     let snapshot: WidgetSnapshot
-    @State private var style: BoardShareStyle = .board
+    private let styles: [BoardShareStyle]
+    @State private var style: BoardShareStyle
     @State private var format: BoardShareFormat
     @State private var sharing: SharedFile?
     @Environment(\.dismiss) private var dismiss
 
     init(snapshot: WidgetSnapshot, initialFormat: BoardShareFormat = .square) {
         self.snapshot = snapshot
+        styles = BoardShareStyle.options(for: snapshot)
+        _style = State(initialValue: styles.first ?? .board)
         _format = State(initialValue: initialFormat)
     }
 
@@ -22,7 +26,7 @@ struct BoardShareSheet: View {
         NavigationStack {
             VStack(spacing: 18) {
                 TabView(selection: $style) {
-                    ForEach(BoardShareStyle.allCases) { style in
+                    ForEach(styles) { style in
                         BoardSharePreview(snapshot: snapshot, style: style, format: format)
                             .padding(.horizontal, 24)
                             .padding(.bottom, 36)

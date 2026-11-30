@@ -23,6 +23,39 @@ struct BoardShareTests {
         }
     }
 
+    @Test func trophyCardIsOfferedFirstOnlyOnThePodium() {
+        for place in 1...3 {
+            #expect(BoardShareStyle.options(for: Self.snapshot(selfRank: place, window: .daily)) == [.podium, .board, .race, .rank, .list])
+        }
+        #expect(BoardShareStyle.options(for: Self.board) == [.board, .race, .rank, .list])
+        // 1st of three isn't a podium: the hero card shows no trophy there either.
+        var small = Self.snapshot(selfRank: 1, window: .daily)
+        small.state.competitorCount = 3
+        #expect(BoardShareStyle.options(for: small) == [.board, .race, .rank, .list])
+    }
+
+    @Test(arguments: [1, 2, 3], BoardShareFormat.allCases)
+    func trophyCardRenders(place: Int, format: BoardShareFormat) throws {
+        let snapshot = Self.snapshot(selfRank: place, window: place == 2 ? .weekly : .daily, streak: 12)
+        let image = try #require(BoardShareRenderer.image(snapshot, style: .podium, format: format))
+        #expect(CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale) == format.pixelSize)
+        // It isn't the plain Rank card it falls back to off the podium.
+        let fallback = try #require(BoardShareRenderer.image(snapshot, style: .rank, format: format))
+        #expect(image.pngData() != fallback.pngData())
+        if let renderDirectory {
+            try FileManager.default.createDirectory(at: renderDirectory, withIntermediateDirectories: true)
+            try #require(image.pngData()).write(to: renderDirectory.appendingPathComponent("share-podium-\(place)-\(format.rawValue).png"))
+        }
+    }
+
+    /// The sheet as it opens in 1st place, for the PR's screenshots.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RENDER_DIR"] != nil))
+    func sheetOnThePodium() async throws {
+        let snapshot = Self.snapshot(selfRank: 1, window: .daily, streak: 12)
+        let window = try makeWindow(UIHostingController(rootView: BoardShareSheet(snapshot: snapshot)))
+        try await save(window, name: "share-sheet-podium")
+    }
+
     @Test func fileIsAPNGNamedForWhatItShows() throws {
         let url = try BoardShareRenderer.file(Self.board, style: .board, format: .story)
         #expect(url.lastPathComponent == "Committed-Today-board-story.png")
@@ -121,7 +154,7 @@ struct BoardShareTests {
     /// Thirty days, you fourteenth of 27: below every format's rows.
     static let farDown = snapshot(selfRank: 14, window: .monthly)
 
-    private static func snapshot(selfRank: Int, window: ContributionWindow) -> WidgetSnapshot {
+    private static func snapshot(selfRank: Int, window: ContributionWindow, streak: Int? = nil) -> WidgetSnapshot {
         let logins = ["ines-volk", "devon", "alex", "odile-m", "ari-linden", "niko-vane", "bram-ott", "riley",
                       "casey", "morgan", "taylor-k", "jamie", "drew", "quinn", "avery"]
         let scale = window == .daily ? 1 : 30
@@ -138,9 +171,9 @@ struct BoardShareTests {
             selfLogin: "you",
             state: LiveRankState(
                 window: window.rawValue, rank: selfRank, competitorCount: 27, contributions: mine,
-                above: .init(login: people[selfRank - 2], contributions: mine + 24 * scale, movementToday: 0),
+                above: selfRank > 1 ? .init(login: people[selfRank - 2], contributions: mine + 24 * scale, movementToday: 0) : nil,
                 below: .init(login: people[selfRank], contributions: max(0, mine - 24 * scale), movementToday: 0),
-                movementToday: 0, updatedAt: 1_794_172_920
+                movementToday: 0, streak: streak, updatedAt: 1_794_172_920
             ),
             top: rows
         )

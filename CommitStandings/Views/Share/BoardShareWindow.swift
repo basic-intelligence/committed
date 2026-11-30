@@ -39,7 +39,7 @@ private struct BoardShareWindowContent: View {
         VStack(spacing: 16) {
             HStack(spacing: 16) {
                 Picker("Style", selection: $style) {
-                    ForEach(BoardShareStyle.allCases) { style in
+                    ForEach(BoardShareStyle.options(for: snapshot)) { style in
                         Text(style.title).tag(style)
                     }
                 }
