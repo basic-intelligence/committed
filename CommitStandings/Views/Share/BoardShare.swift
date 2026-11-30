@@ -17,8 +17,20 @@ enum BoardShareStyle: String, CaseIterable, Identifiable, Sendable {
     case rank
     /// The small Committed Board widget: the leaders, or the top two and your race.
     case list
+    /// The iPhone hero's rank card, trophy and all: offered only in 1st–3rd of four or more
+    /// (`options(for:)`). Elsewhere, and on the Mac, which has no trophy art, it draws `rank`.
+    case podium
 
     var id: String { rawValue }
+
+    /// The styles to offer for this board, in order: the rank card first when you're on the podium.
+    static func options(for snapshot: WidgetSnapshot) -> [BoardShareStyle] {
+        let widgets: [BoardShareStyle] = [.board, .race, .rank, .list]
+        #if os(iOS)
+        if Podium(snapshot.state) != nil { return [.podium] + widgets }
+        #endif
+        return widgets
+    }
 
     var title: String {
         switch self {
@@ -26,6 +38,7 @@ enum BoardShareStyle: String, CaseIterable, Identifiable, Sendable {
         case .race: "Your race"
         case .rank: "Rank"
         case .list: "Top 4"
+        case .podium: "Trophy"
         }
     }
 
@@ -41,7 +54,7 @@ enum BoardShareStyle: String, CaseIterable, Identifiable, Sendable {
             let height = 56 + CGFloat(rows) * 38.2 - 8 + (dividesSelf ? 13 : 0)
             return CGSize(width: 364, height: max(height, 170))
         case .race: return CGSize(width: 364, height: 170)
-        case .rank, .list: return CGSize(width: 170, height: 170)
+        case .rank, .list, .podium: return CGSize(width: 170, height: 170)
         }
     }
 }
@@ -173,6 +186,23 @@ private struct BoardShareWidget: View {
     let format: BoardShareFormat
 
     var body: some View {
+        #if os(iOS)
+        if style == .podium, let podium = Podium(snapshot.state) {
+            // The rank card brings its own metal frame.
+            let size = PodiumShareCard.size
+            let scale = min(format.widgetRoom.width / size.width, format.widgetRoom.height / size.height)
+            PodiumShareCard(snapshot: snapshot, podium: podium)
+                .scaleEffect(scale)
+                .frame(width: size.width * scale, height: size.height * scale)
+        } else {
+            widget
+        }
+        #else
+        widget
+        #endif
+    }
+
+    @ViewBuilder private var widget: some View {
         let shown = style == .board ? snapshot.sharing(rows: format.boardRows) : snapshot
         let size = style.widgetSize(rows: shown.top.count + (shown.selfIsInTop ? 0 : 1),
                                     dividesSelf: !shown.selfIsInTop && shown.selfRow != nil)
@@ -194,7 +224,7 @@ private struct BoardShareWidget: View {
         switch style {
         case .board: CommittedWidgetLarge(snapshot: snapshot)
         case .race: CommittedWidgetMedium(snapshot: snapshot)
-        case .rank: BoardShareRank(snapshot: snapshot)
+        case .rank, .podium: BoardShareRank(snapshot: snapshot)
         case .list: CommittedWidgetBoardSmall(snapshot: snapshot)
         }
     }

@@ -2,6 +2,12 @@
 
 User-facing changes by platform and version. See the [desktop releases](https://github.com/prompthunt/commit-standings-releases/releases) and the [App Store](https://apps.apple.com/app/committed-commit-leaderboard/id6831797452) for availability.
 
+## iPhone 1.1.5
+
+### New features
+
+- When you finish 1st, 2nd or 3rd on a board of four or more, Share board offers a Trophy image: your gold, silver or bronze rank card with your rank, Contributions and streak, as a square post or a story. The share sheet opens on it.
+
 ## iPhone 1.1.4
 
 ### New features
