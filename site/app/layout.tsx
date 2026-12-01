@@ -26,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <Script
           src="https://static.cloudflareinsights.com/beacon.min.js"
-          data-cf-beacon='{"token":"e0315d91ca874fcb89bcde3a17d5ae95"}'
+          data-cf-beacon='{"token":"8d8809e377f74a04a7defb12df6ce9e9"}'
           strategy="afterInteractive"
         />
       </body>

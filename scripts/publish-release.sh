@@ -13,7 +13,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RELEASES_REPO="prompthunt/commit-standings-releases"
+RELEASES_REPO="basic-intelligence/commit-standings-releases"
 INFO_PLIST="${ROOT_DIR}/CommitStandings/Info.plist"
 DIST_DIR="${ROOT_DIR}/dist"
 
@@ -50,7 +50,7 @@ if (( $# == 1 )); then
   exit 0
 fi
 
-SOURCE_REPO="prompthunt/committed"
+SOURCE_REPO="basic-intelligence/committed"
 WINDOWS_DIST_DIR="${WINDOWS_DIST_DIR:-${DIST_DIR}/windows-${SOURCE_SHA}}"
 
 echo "==> Releasing ${TAG} to ${RELEASES_REPO}"

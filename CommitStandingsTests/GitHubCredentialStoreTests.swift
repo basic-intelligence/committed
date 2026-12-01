@@ -29,6 +29,7 @@ struct GitHubCredentialStoreTests {
     /// iPhone reads it after first unlock, so background refresh works while locked.)
     @Test func macKeepsTheTokenWhenUnlockedOnly() {
         #expect(KeychainGitHubCredentialStore.defaultAccessibility == kSecAttrAccessibleWhenUnlockedThisDeviceOnly)
+        #expect(KeychainGitHubCredentialStore.defaultAccessGroup == nil)
         #expect(KeychainGitHubCredentialStore().service == "com.addisonk.CommitStandings.github")
     }
 

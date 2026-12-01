@@ -83,7 +83,7 @@ Increment the version and build in `CommitStandings/Info.plist` and add the matc
 
 ### Automatic releases
 
-`scripts/auto_release.py` runs as the launchd agent `com.prompthunt.committed.auto-release`
+`scripts/auto_release.py` runs as the launchd agent `com.basicintelligence.committed.auto-release`
 on the publishing Mac, every 30 minutes and at login. Each run:
 
 1. Resets a dedicated checkout (`~/.local/share/committed-release/checkout`, a worktree of
@@ -96,7 +96,7 @@ on the publishing Mac, every 30 minutes and at login. Each run:
    once, then opens an issue.
 4. Runs `apple-session run --app "Committed" --worktree <checkout> -- scripts/publish-release.sh`.
    It makes two publish attempts per commit at most. Success and failure post a macOS
-   notification; failure also opens one issue in `prompthunt/committed`.
+   notification; failure also opens one issue in `basic-intelligence/committed`.
 
 ```sh
 python3 scripts/auto_release.py status     # what a run would do now (no Windows dispatch, no publish)
@@ -126,7 +126,7 @@ Publishing needs a successful **Prepare Windows release** run for the same commi
 automatic job starts it; by hand:
 
 ```sh
-gh workflow run windows-release.yml --repo prompthunt/committed --ref main
+gh workflow run windows-release.yml --repo basic-intelligence/committed --ref main
 ```
 
 The workflow builds an unsigned x64 per-user NSIS
@@ -164,12 +164,12 @@ The site's Windows download starts behind
 missing installer link. After the script verifies the combined release's public
 URLs, set that public build flag to `true` for the site and redeploy.
 
-The public source lives in `prompthunt/committed`; official downloads and updates
+The public source lives in `basic-intelligence/committed`; official downloads and updates
 remain in the separate release repository. The installed app must be able to fetch
 this unauthenticated URL:
 
 ```text
-https://github.com/prompthunt/commit-standings-releases/releases/latest/download/appcast.xml
+https://github.com/basic-intelligence/commit-standings-releases/releases/latest/download/appcast.xml
 ```
 
 Keep the release-hosting repo public so installed apps can fetch updates without

@@ -10,7 +10,7 @@ function fixture() {
   const version = "0.1.50";
   const commit = "a".repeat(40);
   const installer = `Committed-${version}-aaaaaaaa-x64-setup.exe`;
-  const url = `https://github.com/prompthunt/commit-standings-releases/releases/download/v${version}/${installer}`;
+  const url = `https://github.com/basic-intelligence/commit-standings-releases/releases/download/v${version}/${installer}`;
   writeFileSync(join(directory, installer), "installer fixture");
   writeFileSync(join(directory, "Committed-Setup.exe"), "installer fixture");
   writeFileSync(
@@ -50,7 +50,7 @@ test("a latest-download payload URL blocks publishing even if digests are update
   const manifestPath = join(f.directory, "latest-windows.json");
   const manifest = JSON.parse(readFileSync(manifestPath));
   manifest.platforms["windows-x86_64"].url =
-    `https://github.com/prompthunt/commit-standings-releases/releases/latest/download/${f.installer}`;
+    `https://github.com/basic-intelligence/commit-standings-releases/releases/latest/download/${f.installer}`;
   writeFileSync(manifestPath, JSON.stringify(manifest));
   const metadataPath = join(f.directory, "release.json");
   const metadata = JSON.parse(readFileSync(metadataPath));

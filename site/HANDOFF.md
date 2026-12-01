@@ -65,7 +65,7 @@ verification commands are in [README.md](README.md).
 Use Node 22 and `npm ci`; `npm run build` builds the site into `.next/` and `npm start`
 serves it (`output: "export"` was dropped for the challenge page's per-pair metadata). Production is
 [gitcommitted.app](https://gitcommitted.app), deployed by Vercel from
-`prompthunt/committed`, branch `main`, root `site`. Cloudflare manages DNS.
+`basic-intelligence/committed`, branch `main`, root `site`. Cloudflare manages DNS.
 Leave Vercel's Output Directory override unset. PNG response headers for extensionless
 images are in `vercel.json`; `_headers` supports local/legacy Pages previews.
 

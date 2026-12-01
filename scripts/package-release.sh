@@ -262,7 +262,7 @@ GIT_SHA="$(git -C "${ROOT_DIR}" rev-parse --short HEAD 2>/dev/null || echo local
 # ("error occurred while downloading the update"). The per-tag URL is permanent and never 404s.
 # Assumes the GitHub release tag is v<version> (e.g. v0.1.34). An explicit env override wins.
 if [[ -z "${APPCAST_DOWNLOAD_URL_PREFIX}" ]]; then
-    APPCAST_DOWNLOAD_URL_PREFIX="https://github.com/prompthunt/commit-standings-releases/releases/download/v${VERSION}/"
+    APPCAST_DOWNLOAD_URL_PREFIX="https://github.com/basic-intelligence/commit-standings-releases/releases/download/v${VERSION}/"
 fi
 DMG_BASENAME="CommitStandings-${VERSION}-${BUILD_NUMBER}-${GIT_SHA}"
 FINAL_DMG="${DIST_DIR}/${DMG_BASENAME}.dmg"
