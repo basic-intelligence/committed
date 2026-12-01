@@ -59,7 +59,7 @@ detection cases.
 
 ## Deploying
 
-Production runs on **Vercel**, connected to `prompthunt/committed`. The project
+Production runs on **Vercel**, connected to `basic-intelligence/committed`. The project
 root is `site`, with the Next.js preset, Node `22.x`, `npm run build`, production
 branch `main`, and pull-request previews. Leave the Output Directory override empty;
 Vercel's Next.js builder serves the build: static pages from the CDN, the challenge page
@@ -98,7 +98,7 @@ GitHub separately reports `download_count` for each release asset. To inspect al
 published releases (including the stable and versioned DMGs):
 
 ```sh
-gh api --paginate repos/prompthunt/commit-standings-releases/releases \
+gh api --paginate repos/basic-intelligence/commit-standings-releases/releases \
   --jq '.[] | select(.draft == false) | .tag_name as $tag | .assets[] | select(.name | endswith(".dmg")) | [$tag, .name, .download_count] | @tsv'
 ```
 

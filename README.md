@@ -1,6 +1,6 @@
 # Committed
 
-[![Build and test](https://github.com/prompthunt/committed/actions/workflows/ci.yml/badge.svg)](https://github.com/prompthunt/committed/actions/workflows/ci.yml)
+[![Build and test](https://github.com/basic-intelligence/committed/actions/workflows/ci.yml/badge.svg)](https://github.com/basic-intelligence/committed/actions/workflows/ci.yml)
 
 A tiny Mac menu-bar app, Windows tray app, and iPhone app that turns your GitHub contributions into a friendly leaderboard
 among friends. See who's shipping, get a nudge when someone passes you (or you pass them),
@@ -8,9 +8,9 @@ and watch your spot on the board move through the day.
 
 ## Download
 
-**[⬇︎ Download for Mac (latest)](https://github.com/prompthunt/commit-standings-releases/releases/latest/download/Committed.dmg)**
+**[⬇︎ Download for Mac (latest)](https://github.com/basic-intelligence/commit-standings-releases/releases/latest/download/Committed.dmg)**
 
-**[Download for Windows 11](https://github.com/prompthunt/commit-standings-releases/releases/latest/download/Committed-Setup.exe)**
+**[Download for Windows 11](https://github.com/basic-intelligence/commit-standings-releases/releases/latest/download/Committed-Setup.exe)**
 
 On Windows, run the per-user installer, then connect GitHub from the tray.
 The installer is unsigned: if SmartScreen appears, choose **More info → Run anyway**.
@@ -26,7 +26,7 @@ For Mac, the download link always points at the newest release. Then:
 The Mac app is signed with a Developer ID and notarized by Apple, so it opens without security
 warnings. It keeps itself up to date automatically — no need to re-download.
 
-See what's changed in the [changelog](CHANGELOG.md) and browse the [desktop releases](https://github.com/prompthunt/commit-standings-releases/releases).
+See what's changed in the [changelog](CHANGELOG.md) and browse the [desktop releases](https://github.com/basic-intelligence/commit-standings-releases/releases).
 
 [Committed for iPhone](https://apps.apple.com/app/committed-commit-leaderboard/id6831797452) (iOS 27.1 or later) is available on the App Store.
 It has the same board, plus **People** and **Settings** tabs.
@@ -49,7 +49,7 @@ For Windows, see [windows/README.md](windows/README.md). Both platforms share th
 version in the Mac Info.plist and ship together in one GitHub Release. Windows
 CI prepares the installer; publishing is done from a Mac.
 
-Source: [prompthunt/committed](https://github.com/prompthunt/committed).
+Source: [basic-intelligence/committed](https://github.com/basic-intelligence/committed).
 This repository starts from a clean source snapshot. Earlier development history
 and internal account records are retained separately and are not part of this repository.
 Use macOS 26+ and Xcode 26+. Developer ID signing and notarization credentials are

@@ -31,7 +31,7 @@
 	<key>SUEnableInstallerLauncherService</key>
 	<true/>
 	<key>SUFeedURL</key>
-	<string>https://github.com/prompthunt/commit-standings-releases/releases/latest/download/appcast.xml</string>
+	<string>https://github.com/basic-intelligence/commit-standings-releases/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>dkDziwkcFE4I2GZbV2Nkbg59pcGEZtYrUK390qGaMxU=</string>
 	<key>SURequireSignedFeed</key>

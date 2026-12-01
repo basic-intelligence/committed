@@ -208,10 +208,10 @@ The Mac app is **Developer ID-signed and notarized**, available through a public
 
 Committed for iPhone requires **iOS 27.1 or later** and isn't publicly distributed yet; TestFlight comes first.
 
-**[Download Committed for Mac](https://github.com/prompthunt/commit-standings-releases/releases/latest/download/Committed.dmg)**
+**[Download Committed for Mac](https://github.com/basic-intelligence/commit-standings-releases/releases/latest/download/Committed.dmg)**
 
 The Windows app requires **Windows 11**. Download the per-user, unsigned
-**[Windows installer](https://github.com/prompthunt/commit-standings-releases/releases/latest/download/Committed-Setup.exe)**.
+**[Windows installer](https://github.com/basic-intelligence/commit-standings-releases/releases/latest/download/Committed-Setup.exe)**.
 If SmartScreen appears, choose **More info → Run anyway**. The x64 build runs on
 ARM PCs through emulation. Click its notification-area icon to toggle the board;
 clicking elsewhere hides it. Connect GitHub and People use standalone windows.
@@ -230,7 +230,7 @@ The permanent link points to the latest installer. To install:
 2. Drag **Committed** to **Applications**.
 3. Launch it from Applications, find it in the menu bar, and connect GitHub.
 
-No TestFlight, App Store, or invitation is required. Releases are hosted in the public GitHub repo `prompthunt/commit-standings-releases`. A landing page can use the same permanent download link.
+No TestFlight, App Store, or invitation is required. Releases are hosted in the public GitHub repo `basic-intelligence/commit-standings-releases`. A landing page can use the same permanent download link.
 
 Installed copies use **Sparkle** for updates. With automatic updates enabled, the app checks periodically, downloads updates in the background, and installs them when Committed quits. **Automatic Updates** controls background downloads; **Check for Updates…** remains available for manual checks. A menu-bar dot and an in-app banner signal a pending update.
 

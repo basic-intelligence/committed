@@ -37,20 +37,20 @@ attachments and verified inline; the UI evidence rule has the workflow.
 
 ## Cloudflare account
 
-- Target **Prompt Hunt**, account ID `b5438d46cc2771671a2aeba8cb802a4d`. Use this account for the Committed relay and `gitcommitted.app` DNS.
-- On Addison's Mac, use `cf --profile default` with `CLOUDFLARE_ACCOUNT_ID=b5438d46cc2771671a2aeba8cb802a4d` for account-scoped CLI operations, and verify the login with `cf --profile default auth whoami`. The login also exposes a personal account; never infer the target from the login, profile name or account-list order.
+- Target **Digg / Basic Intelligence**, account ID `dccfa5dcac6fb4f571fd9d32af745a8d` (`cf --profile basic-intelligence`), for `gitcommitted.app` DNS/Web Analytics and the new `committed-relay` D1 database. The live Committed relay Worker (`committed-relay.prompt-hunt.workers.dev`) remains on **Prompt Hunt**, account ID `b5438d46cc2771671a2aeba8cb802a4d` (`cf --profile default`), until the iPhone App Store Connect transfer to Digg Inc. completes.
+- On Addison's Mac, pass `CLOUDFLARE_ACCOUNT_ID` explicitly for account-scoped CLI operations and verify the login with `cf --profile <name> auth whoami`. Never infer the target from the login, profile name or account-list order.
 - This profile is local machine setup. Other hosts and CI need their own authorized credentials for the same account. An existing `CLOUDFLARE_API_TOKEN` overrides profile credentials; check its presence without printing it.
 - Preserve this repository's existing MCP and deployment workflows. Wrangler and MCP authenticate independently; a `cf` profile does not authorize either. Keep existing Wrangler projects on Wrangler and do not run `cf migrate` or change deployment targets merely to use the CLI.
 
 ## Releasing (read before shipping a build)
 
-Releases go to the **public** repo `prompthunt/commit-standings-releases` as a
+Releases go to the **public** repo `basic-intelligence/commit-standings-releases` as a
 GitHub Release tagged `v<version>`, with `--latest`.
 
-The source and releases repositories transferred to Prompt Hunt on 2026-10-22.
-Keep the former `addisonk/commit-standings` and
-`basic-intelligence/commit-standings-releases` locations empty: recreating either
-repository removes GitHub's redirects, including URLs used by installed apps.
+The source and releases repositories transferred to `basic-intelligence` on 2026-11-30
+(previously under `prompthunt` since 2026-10-22). Keep the former `addisonk/commit-standings`,
+`prompthunt/committed`, and `prompthunt/commit-standings-releases` locations empty: recreating
+any of them removes GitHub's redirects, including URLs used by installed apps.
 
 **Merging a version bump is the release.** A launchd agent on Addison's Mac
 (`scripts/auto_release.py`) checks `main` every 30 minutes. When main's version and build
@@ -182,7 +182,7 @@ See [native checks](docs/IOS_CHECKS.md).
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues on `prompthunt/committed`. See `docs/agents/issue-tracker.md`.
+Issues and specs live in GitHub Issues on `basic-intelligence/committed`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

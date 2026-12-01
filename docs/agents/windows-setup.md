@@ -62,8 +62,8 @@ If you are not Claude Code, replace `claude-code` with your agent, for example `
 ## 5. Read the plan
 
 ```powershell
-gh issue view 21 --repo prompthunt/committed
-gh issue list --repo prompthunt/committed --state open
+gh issue view 21 --repo basic-intelligence/committed
+gh issue list --repo basic-intelligence/committed --state open
 ```
 
 The spec is #21. Its tickets are #22–#29, #31 and #32, linked as sub-issues with blocked-by relationships.
@@ -72,7 +72,7 @@ The following decisions are settled. Don't reopen them:
 
 - The app is built with Tauri 2, in the `windows/` folder.
 - Windows builds ship **unsigned**. Don't add code signing, whether paid (Azure Artifact Signing), free (SignPath) or through the Microsoft Store.
-- Each version is one GitHub Release in `prompthunt/commit-standings-releases`, with the Mac and Windows assets together. This follows CodexBar.
+- Each version is one GitHub Release in `basic-intelligence/commit-standings-releases`, with the Mac and Windows assets together. This follows CodexBar.
 
 ## 6. Build it
 
@@ -80,7 +80,7 @@ The user starts the work by typing `/implement-spec #21`. That skill can't start
 
 Follow these rules on the PC:
 
-- **Never publish.** Don't run `scripts/package-release.sh` or `scripts/publish-release.sh`, and don't create releases in `prompthunt/commit-standings-releases`. Mac releases are notarized on the Mac, and a real release with both platforms is published from there.
+- **Never publish.** Don't run `scripts/package-release.sh` or `scripts/publish-release.sh`, and don't create releases in `basic-intelligence/commit-standings-releases`. Mac releases are notarized on the Mac, and a real release with both platforms is published from there.
 - **Leave the Mac app alone.** You can't build it here. Don't touch `CommitStandings/` unless a ticket requires it. The `macos-26` CI job builds and tests the Mac app on every PR. If #29 changes `scripts/publish-release.sh`, keep all four Mac assets and their link checks (see `AGENTS.md` → Releasing), and say in the PR that the script needs a run on a Mac.
 - **The updater key (#29):** generate it with `npx tauri signer generate`. Store the private key and its password as repository secrets with `gh secret set`, and never commit either one. Tell the user where the local copy is so they can back it up: if the key is lost, installed copies can no longer update.
 - **Manual checks:** several tickets need checks on the real desktop: the tray, notifications, Credential Manager, Narrator, the installer and launch at login. Run the app and do what you can. In the PR, list each check as done or as needing the user, and ask the user to confirm anything you can't observe.

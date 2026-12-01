@@ -88,9 +88,11 @@ struct CommittedApp: App {
     private static func makeLiveRankRelay() -> any LiveRankRegistrar {
         let settings = LiveRankRelaySettings.main
         guard let baseURL = settings.baseURL else { return NoLiveRankRelay() }
+        let installations = KeychainRelayInstallationStore()
+        _ = installations.load()
         let registrar = RelayLiveRankRegistrar(
             api: URLSessionLiveRankRelayAPI(baseURL: baseURL),
-            installations: KeychainRelayInstallationStore(),
+            installations: installations,
             apnsEnvironment: settings.apnsEnvironment,
             backgroundTime: UIApplicationBackgroundTime()
         )

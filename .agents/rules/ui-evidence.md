@@ -63,7 +63,7 @@ and other interaction states.
   comment with new captures rather than adding another. When it is your latest
   comment, use `gh pr comment <number> --edit-last --body-file evidence.md --attach …`.
   Otherwise use the comment's edit control in the in-app browser to attach the new
-  images; `gh api -X PATCH repos/prompthunt/committed/issues/comments/<id> -F body=@evidence.md`
+  images; `gh api -X PATCH repos/basic-intelligence/committed/issues/comments/<id> -F body=@evidence.md`
   fits only a body that already carries generated attachment URLs.
 - If capture or upload is blocked, state the exact blocker in the PR comment and the
   handoff. Claim attachment or visual verification only after it happened.

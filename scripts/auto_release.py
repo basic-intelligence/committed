@@ -35,11 +35,11 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-SOURCE_REPO = "prompthunt/committed"
-RELEASES_REPO = "prompthunt/commit-standings-releases"
+SOURCE_REPO = "basic-intelligence/committed"
+RELEASES_REPO = "basic-intelligence/commit-standings-releases"
 APPCAST_URL = f"https://github.com/{RELEASES_REPO}/releases/latest/download/appcast.xml"
 WINDOWS_WORKFLOW = "windows-release.yml"
-LABEL = "com.prompthunt.committed.auto-release"
+LABEL = "com.basicintelligence.committed.auto-release"
 INTERVAL_SECONDS = 30 * 60
 MAX_WINDOWS_DISPATCHES = 2
 MAX_PUBLISH_ATTEMPTS = 2

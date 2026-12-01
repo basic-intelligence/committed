@@ -24,7 +24,7 @@ export default function Privacy() {
       title="Privacy policy"
       intro={
         <>
-          <p>Committed is made by Prompt Hunt, Inc. There’s no Committed account. The apps talk to GitHub directly, and the only other service they use is the Committed relay, for Live rank and notifications on iPhone.</p>
+          <p>Committed is made by Basic Intelligence, part of Digg Inc. There’s no Committed account. The apps talk to GitHub directly, and the only other service they use is the Committed relay, for Live rank and notifications on iPhone.</p>
           <p className="text-base text-muted">Effective {PRIVACY_EFFECTIVE_DATE}</p>
         </>
       }

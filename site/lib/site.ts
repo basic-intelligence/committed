@@ -4,9 +4,9 @@ export const SITE_URL = "https://gitcommitted.app";
 export const WINDOWS_DOWNLOAD_AVAILABLE = process.env.NEXT_PUBLIC_WINDOWS_DOWNLOAD_AVAILABLE === "true";
 
 /** Contact goes through GitHub: Issues for questions and bugs, private advisories for security. */
-export const ISSUES_URL = "https://github.com/prompthunt/committed/issues";
-export const SECURITY_REPORT_URL = "https://github.com/prompthunt/committed/security/advisories/new";
-export const PRIVACY_EFFECTIVE_DATE = "November 15, 2026";
+export const ISSUES_URL = "https://github.com/basic-intelligence/committed/issues";
+export const SECURITY_REPORT_URL = "https://github.com/basic-intelligence/committed/security/advisories/new";
+export const PRIVACY_EFFECTIVE_DATE = "November 30, 2026";
 
 export const TITLE = "Committed — A GitHub leaderboard for iPhone, Mac and Windows";
 export const DESCRIPTION =

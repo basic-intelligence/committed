@@ -9,7 +9,7 @@ Review capacity is limited; submitting a pull request does not guarantee accepta
 Use macOS 26 or later and Xcode 26 or later. Clone the public source:
 
 ```sh
-git clone https://github.com/prompthunt/committed.git
+git clone https://github.com/basic-intelligence/committed.git
 cd committed
 xcodebuild -scheme CommitStandings -configuration Debug \
   -destination 'platform=macOS' CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- \
@@ -71,7 +71,7 @@ Report security issues through [SECURITY.md](SECURITY.md), not a public issue.
 
 ## Official releases
 
-Official releases remain in `prompthunt/commit-standings-releases`. Only maintainers
+Official releases remain in `basic-intelligence/commit-standings-releases`. Only maintainers
 with the existing signing and notarization credentials publish them, using
 `scripts/publish-release.sh`. See [docs/distribution.md](docs/distribution.md).
 Public CI builds and tests without those credentials and does not publish releases.

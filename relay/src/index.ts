@@ -4,7 +4,7 @@ import { createRelay, type GitHubFetch, type GitHubNameFetch } from "./relay";
 /** Anonymous fetch of the public contributions calendar: the same page the apps read. */
 export const fetchContributionsPage: GitHubFetch = async (login) => {
   const response = await fetch(`https://github.com/users/${encodeURIComponent(login)}/contributions`, {
-    headers: { "user-agent": "Committed-Relay (+https://github.com/prompthunt/committed)", accept: "text/html" },
+    headers: { "user-agent": "Committed-Relay (+https://github.com/basic-intelligence/committed)", accept: "text/html" },
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.text();
@@ -14,7 +14,7 @@ export const fetchContributionsPage: GitHubFetch = async (login) => {
 export const fetchGitHubName: GitHubNameFetch = async (login) => {
   const response = await fetch(`https://api.github.com/users/${encodeURIComponent(login)}`, {
     headers: {
-      "user-agent": "Committed-Relay (+https://github.com/prompthunt/committed)",
+      "user-agent": "Committed-Relay (+https://github.com/basic-intelligence/committed)",
       accept: "application/vnd.github+json",
       "x-github-api-version": "2022-11-28",
     },

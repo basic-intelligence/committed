@@ -46,7 +46,7 @@ export function verifyRelease(directory, version, commit) {
     readFileSync(join(directory, "latest-windows.json"), "utf8"),
   );
   const platform = manifest.platforms?.["windows-x86_64"];
-  const url = `https://github.com/prompthunt/commit-standings-releases/releases/download/v${version}/${expected}`;
+  const url = `https://github.com/basic-intelligence/commit-standings-releases/releases/download/v${version}/${expected}`;
   if (
     manifest.version !== version ||
     platform?.url !== url ||
@@ -85,7 +85,7 @@ export function prepareRelease(root, commit) {
         platforms: {
           "windows-x86_64": {
             signature,
-            url: `https://github.com/prompthunt/commit-standings-releases/releases/download/v${version}/${installer}`,
+            url: `https://github.com/basic-intelligence/commit-standings-releases/releases/download/v${version}/${installer}`,
           },
         },
       },
