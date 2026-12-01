@@ -40,6 +40,7 @@ RELEASES_REPO = "basic-intelligence/commit-standings-releases"
 APPCAST_URL = f"https://github.com/{RELEASES_REPO}/releases/latest/download/appcast.xml"
 WINDOWS_WORKFLOW = "windows-release.yml"
 LABEL = "com.basicintelligence.committed.auto-release"
+LEGACY_LABELS = ("com.prompthunt.committed.auto-release",)
 INTERVAL_SECONDS = 30 * 60
 MAX_WINDOWS_DISPATCHES = 2
 MAX_PUBLISH_ATTEMPTS = 2
@@ -50,7 +51,8 @@ HOME = Path.home()
 CHECKOUT = Path(os.environ.get("COMMITTED_RELEASE_CHECKOUT", HOME / ".local/share/committed-release/checkout"))
 STATE_DIR = Path(os.environ.get("COMMITTED_RELEASE_STATE", HOME / ".local/state/committed-release"))
 SOURCE_CLONE = Path(os.environ.get("COMMITTED_SOURCE_CLONE", HOME / "Projects/committed"))
-PLIST_PATH = HOME / "Library/LaunchAgents" / f"{LABEL}.plist"
+LAUNCH_AGENTS_DIR = HOME / "Library/LaunchAgents"
+PLIST_PATH = LAUNCH_AGENTS_DIR / f"{LABEL}.plist"
 AGENT_PATH = ":".join([
     str(HOME / ".local/share/mise/shims"),
     str(HOME / ".local/bin"),
@@ -302,6 +304,13 @@ def run(dry_run: bool) -> int:
         return plan(dry_run)
 
 
+def remove_agent(label: str, *, domain: str | None = None, launch_agents_dir: Path | None = None) -> None:
+    target_domain = domain or f"gui/{os.getuid()}"
+    agents_dir = launch_agents_dir or LAUNCH_AGENTS_DIR
+    subprocess.run(["launchctl", "bootout", f"{target_domain}/{label}"], capture_output=True)
+    (agents_dir / f"{label}.plist").unlink(missing_ok=True)
+
+
 def install() -> int:
     if not CHECKOUT.exists():
         CHECKOUT.parent.mkdir(parents=True, exist_ok=True)
@@ -326,9 +335,11 @@ def install() -> int:
         # Python startup stalls, and publishing runs a full Xcode archive and notarization.
         "ProcessType": "Standard",
     }
+    domain = f"gui/{os.getuid()}"
+    for legacy in LEGACY_LABELS:
+        remove_agent(legacy, domain=domain)
     PLIST_PATH.parent.mkdir(parents=True, exist_ok=True)
     PLIST_PATH.write_bytes(plistlib.dumps(agent))
-    domain = f"gui/{os.getuid()}"
     subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
     sh("launchctl", "bootstrap", domain, str(PLIST_PATH))
     log(f"installed {LABEL}: checks every {INTERVAL_SECONDS // 60} minutes from {CHECKOUT}")
@@ -336,8 +347,9 @@ def install() -> int:
 
 
 def uninstall() -> int:
-    subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}"], capture_output=True)
-    PLIST_PATH.unlink(missing_ok=True)
+    domain = f"gui/{os.getuid()}"
+    for label in (LABEL, *LEGACY_LABELS):
+        remove_agent(label, domain=domain)
     log(f"removed {LABEL}; the checkout at {CHECKOUT} is left in place")
     return 0
 

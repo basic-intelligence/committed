@@ -79,5 +79,34 @@ class SafeCheckoutTests(unittest.TestCase):
             self.assertFalse(ar.safe_checkout(other, dedicated))
 
 
+class LaunchdCleanupTests(unittest.TestCase):
+    def test_uninstall_boots_out_and_removes_current_and_legacy_agents(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            agents_dir = Path(tmp)
+            current_plist = agents_dir / f"{ar.LABEL}.plist"
+            legacy_plist = agents_dir / f"{ar.LEGACY_LABELS[0]}.plist"
+            current_plist.write_text("current")
+            legacy_plist.write_text("legacy")
+            calls = []
+
+            def fake_run(cmd, **kwargs):
+                calls.append(cmd)
+                return mock.Mock(returncode=0)
+
+            with (
+                mock.patch.object(ar, "LAUNCH_AGENTS_DIR", agents_dir),
+                mock.patch.object(ar, "PLIST_PATH", current_plist),
+                mock.patch.object(ar.subprocess, "run", side_effect=fake_run),
+            ):
+                self.assertEqual(ar.uninstall(), 0)
+
+            self.assertFalse(current_plist.exists())
+            self.assertFalse(legacy_plist.exists())
+            bootouts = [c[2].split("/", 2)[-1] for c in calls if c[:2] == ["launchctl", "bootout"]]
+            self.assertEqual(bootouts, [ar.LABEL, *ar.LEGACY_LABELS])
+
+
 if __name__ == "__main__":
     unittest.main()
