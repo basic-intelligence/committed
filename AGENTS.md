@@ -52,7 +52,12 @@ The source and releases repositories transferred to `basic-intelligence` on 2026
 `prompthunt/committed`, and `prompthunt/commit-standings-releases` locations empty: recreating
 any of them removes GitHub's redirects, including URLs used by installed apps.
 
-**Merging a version bump is the release.** A launchd agent on Addison's Mac
+**Merging a version bump is the release.** After the hosted release cutover,
+GitHub Actions runs **Release desktop**. It prepares the Windows artifacts for
+the exact source commit, then runs `scripts/publish-release.sh` on a hosted Mac.
+See [the cutover instructions](docs/distribution.md#github-actions-releases).
+
+Until cutover, a launchd agent on Addison's Mac
 (`scripts/auto_release.py`) checks `main` every 30 minutes. When main's version and build
 are both above the latest published appcast, it starts the **Prepare Windows release**
 workflow for that commit, then runs `scripts/publish-release.sh` in the `apple-session`
@@ -63,11 +68,11 @@ public links. Failures post a Mac notification and open an issue here.
    `CFBundleShortVersionString` (e.g. `0.1.44`) **and** `CFBundleVersion` (build number,
    must increment — Sparkle ignores a release whose build number didn't change).
    Add the matching public Desktop entry to `CHANGELOG.md` and preview it with `scripts/publish-release.sh --print-notes`.
-2. Land the change on `main` (branch → PR → merge). The agent publishes it, usually within
+2. Land the change on `main` (branch → PR → merge). The active publisher ships it, usually within
    an hour (the Windows build takes about 20 minutes).
-3. To see where a release stands, or to ship it sooner, use the agent's own entry point,
-   which holds its lock: `python3 scripts/auto_release.py status` or `… run`. Never
-   hand-assemble `gh release create`.
+3. Check **Release desktop** in GitHub Actions after cutover. While the local
+   agent owns publishing, use its locked entry point `python3 scripts/auto_release.py status`
+   or `… run`. Both paths use the same publishing script for the seven assets.
 
 Publish only from a Mac. Windows builds are unsigned; Tauri updater signatures use a
 separate key stored in the source repo's Actions secrets. See `docs/distribution.md` →

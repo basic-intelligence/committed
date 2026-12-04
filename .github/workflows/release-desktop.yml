@@ -1,0 +1,243 @@
+name: Release desktop
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'CommitStandings/Info.plist'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Expected version on main, without the v prefix
+        required: true
+        type: string
+      dry_run:
+        description: Check the release version and runner without signing or publishing
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    if: github.repository == 'basic-intelligence/committed' && github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 12
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'push'
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.before }}
+          path: .release-previous
+          sparse-checkout: |
+            CommitStandings/Info.plist
+          sparse-checkout-cone-mode: false
+
+      - name: Select Xcode 27.1
+        run: sudo xcode-select -s /Applications/Xcode_27.1.app
+
+      - name: Check the release version
+        id: version
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          HOSTED_RELEASES_ENABLED: ${{ vars.COMMITTED_ACTIONS_RELEASES_ENABLED }}
+        run: |
+          set -euo pipefail
+
+          read_version() {
+            local version build
+            version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$1")
+            build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$1")
+            printf '%s %s\n' "$version" "$build"
+          }
+
+          read -r version build <<< "$(read_version 'CommitStandings/Info.plist')"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ! "$build" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Expected one macOS version and a positive integer build number."
+            exit 1
+          fi
+
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            read -r previous_version previous_build <<< "$(read_version '.release-previous/CommitStandings/Info.plist')"
+            if [[ "$version" == "$previous_version" && "$build" == "$previous_build" ]]; then
+              echo "Version and build are unchanged."
+              exit 0
+            fi
+            if [[ "$version" == "$previous_version" || ! "$previous_build" =~ ^[1-9][0-9]*$ ]] ||
+              (( build <= previous_build )); then
+              echo "::error::A release needs a new version and an increased build number."
+              exit 1
+            fi
+          elif [[ "$version" != "$EXPECTED_VERSION" ]]; then
+            echo "::error::main contains version $version. Run the workflow with that version."
+            exit 1
+          fi
+
+          xcodebuild -version
+          scripts/package-release.sh --dry-run
+
+          feed="$RUNNER_TEMP/current-appcast.xml"
+          curl --fail --silent --show-error --location --retry 2 --max-time 25 \
+            --output "$feed" \
+            https://github.com/basic-intelligence/commit-standings-releases/releases/latest/download/appcast.xml
+          python3 - "$feed" "$version" "$build" "$DRY_RUN" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          feed, version, build, dry_run = sys.argv[1:]
+          sparkle = {"s": "http://www.andymatuschak.org/xml-namespaces/sparkle"}
+          published_build, published_version = max(
+              (int(item.findtext("s:version", namespaces=sparkle)), item.findtext("s:shortVersionString", namespaces=sparkle))
+              for item in ET.parse(feed).findall("./channel/item")
+          )
+          print(f"Published: {published_version} (build {published_build}). Candidate: {version} (build {build}).")
+          if dry_run != "true" and (
+              int(build) <= published_build or tuple(map(int, version.split("."))) <= tuple(map(int, published_version.split(".")))
+          ):
+              sys.exit("::error::The candidate version and build must both exceed the published appcast.")
+          PY
+
+          if [[ "$DRY_RUN" == true ]]; then
+            exit 0
+          fi
+          if [[ "$HOSTED_RELEASES_ENABLED" != true ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+              echo "::error::Disable the local release scheduler and enable COMMITTED_ACTIONS_RELEASES_ENABLED. See docs/distribution.md."
+              exit 1
+            fi
+            echo "The local release scheduler still owns publishing."
+            exit 0
+          fi
+          scripts/publish-release.sh --print-notes > /dev/null
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: inspect
+    if: needs.inspect.outputs.publish == 'true'
+    uses: ./.github/workflows/windows-release.yml
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+  publish:
+    needs: [inspect, windows]
+    runs-on: xcode-27
+    timeout-minutes: 45
+    environment: macos-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: windows-release-${{ github.sha }}
+          path: dist/windows-${{ github.sha }}
+
+      - name: Select Xcode 27.1 and attach the release checkout to main
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.1.app
+          git switch -C main "$GITHUB_SHA"
+
+      - name: Set up a temporary signing keychain
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_DEVELOPER_ID_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ vars.MACOS_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ vars.MACOS_NOTARY_ISSUER_ID }}
+          SPARKLE_KEY: ${{ secrets.MACOS_SPARKLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in CERTIFICATE CERTIFICATE_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID SPARKLE_KEY; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing $name in the macos-release environment. See docs/distribution.md."
+              missing=1
+            fi
+          done
+          (( missing == 0 )) || exit 1
+
+          umask 077
+          signing_dir="$RUNNER_TEMP/macos-release"
+          mkdir -p "$signing_dir"
+          keychain="$signing_dir/signing.keychain-db"
+          keychain_password=$(openssl rand -hex 32)
+          printf '%s' "$CERTIFICATE" | base64 -D > "$signing_dir/developer-id.p12"
+          printf '%s\n' "$NOTARY_KEY" > "$signing_dir/notary.p8"
+          printf '%s\n' "$SPARKLE_KEY" > "$signing_dir/sparkle.key"
+
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$signing_dir/developer-id.p12" -P "$CERTIFICATE_PASSWORD" \
+            -t cert -f pkcs12 -k "$keychain" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain"
+          security default-keychain -d user -s "$keychain"
+          xcrun notarytool store-credentials GitHubActionsNotary \
+            --key "$signing_dir/notary.p8" --key-id "$NOTARY_KEY_ID" \
+            --issuer "$NOTARY_ISSUER_ID" --keychain "$keychain" >/dev/null
+          rm -f "$signing_dir/developer-id.p12" "$signing_dir/notary.p8"
+
+      - name: Verify signing readiness and Sparkle key
+        env:
+          NOTARY_PROFILE: GitHubActionsNotary
+        run: |
+          set -euo pipefail
+          export SPARKLE_PRIVATE_KEY_FILE="$RUNNER_TEMP/macos-release/sparkle.key"
+          scripts/package-release.sh --check
+          tools=.build/sparkle-tools/Sparkle-2.9.2/bin
+          "$tools/generate_keys" --account GitHubActionsSparkle -f "$SPARKLE_PRIVATE_KEY_FILE" >/dev/null
+          public_key=$("$tools/generate_keys" --account GitHubActionsSparkle -p)
+          expected_key=$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' 'CommitStandings/Info.plist')
+          if [[ "$public_key" != "$expected_key" ]]; then
+            echo "::error::The Sparkle private key must match the public key installed copies already trust."
+            exit 1
+          fi
+
+      - name: Authenticate to the releases repository
+        id: release-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: basic-intelligence
+          repositories: commit-standings-releases
+          permission-contents: write
+
+      - name: Sign, notarize, and publish
+        env:
+          GH_TOKEN: ${{ steps.release-token.outputs.token }}
+          NOTARY_PROFILE: GitHubActionsNotary
+        run: |
+          set -euo pipefail
+          export SPARKLE_PRIVATE_KEY_FILE="$RUNNER_TEMP/macos-release/sparkle.key"
+          scripts/publish-release.sh
+
+      - name: Remove temporary release credentials
+        if: always()
+        run: |
+          signing_dir="$RUNNER_TEMP/macos-release"
+          if [[ -f "$signing_dir/signing.keychain-db" ]]; then
+            security delete-keychain "$signing_dir/signing.keychain-db"
+          fi
+          rm -rf "$signing_dir"
