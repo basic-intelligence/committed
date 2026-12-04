@@ -79,9 +79,46 @@ account names deliberately retain their existing identifiers for update continui
 
 ## GitHub Releases Updates
 
-Increment the version and build in `CommitStandings/Info.plist` and add the matching Desktop entry in the [changelog](../CHANGELOG.md). Preview the public notes with `scripts/publish-release.sh --print-notes`. Land the change on `main`. The automatic release job below publishes it.
+Increment the version and build in `CommitStandings/Info.plist` and add the matching Desktop entry in the [changelog](../CHANGELOG.md). Preview the public notes with `scripts/publish-release.sh --print-notes`. Land the change on `main` for the active publisher to ship it.
 
-### Automatic releases
+### GitHub Actions releases
+
+**Release desktop** runs the existing Windows release job for the same commit,
+then builds, signs, notarizes, and publishes both platforms together. Existing
+build and test workflows run separately.
+
+The GitHub Actions job reads these values from the source repository's
+`macos-release` environment, which allows only the `main` branch.
+
+| Environment secret | Value |
+| --- | --- |
+| `MACOS_DEVELOPER_ID_P12_BASE64` | Base64 of the password-protected Digg Developer ID Application identity exported as a PKCS#12 file |
+| `MACOS_DEVELOPER_ID_P12_PASSWORD` | Password for the PKCS#12 export |
+| `MACOS_NOTARY_KEY` | Private key file contents for the Digg App Store Connect team key used by `notarytool` |
+| `MACOS_SPARKLE_PRIVATE_KEY` | Existing Sparkle private key for this app |
+| `RELEASE_APP_PRIVATE_KEY` | Private key of the GitHub App installed on the public releases repository |
+
+Set the environment variables `MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID`,
+and `RELEASE_APP_CLIENT_ID`. Install the publishing app only on
+`basic-intelligence/commit-standings-releases` with repository **Contents: Read and write**.
+The workflow mints a short-lived token scoped to that repository and verifies
+the Sparkle key against the public key in the app before packaging.
+
+Use a dry run before switching publishers. Supply the version currently on
+`main` as the `version` input, and set `dry_run=true`.
+
+```sh
+gh workflow run release-desktop.yml --repo basic-intelligence/committed --ref main -f version=0.1.54 -f dry_run=true
+```
+
+Once the credentials and dry run are ready, use
+`python3 scripts/auto_release.py uninstall` on the publishing Mac to unload the
+local scheduler. Then set the source repository variable
+`COMMITTED_ACTIONS_RELEASES_ENABLED` to `true`. This hands publishing to GitHub
+Actions. Merge a version bump to release normally, or dispatch **Release desktop**
+for a version already on `main`.
+
+### Local automatic releases
 
 `scripts/auto_release.py` runs as the launchd agent `com.basicintelligence.committed.auto-release`
 on the publishing Mac, every 30 minutes and at login. Each run:
