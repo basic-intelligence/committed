@@ -7,7 +7,7 @@ second run in a row makes no changes. See appstore/README.md.
   python3 scripts/appstore_apply.py            # apply
   python3 scripts/appstore_apply.py --dry-run  # show what would change, write nothing
 
-Needs the `asc` CLI signed in with the Prompt Hunt API key (`asc auth status`). It never
+Needs the `asc` CLI signed in with the Digg Inc. API key (`asc auth status`). It never
 starts an Apple ID web sign-in: a step that only `asc web` can do is printed for you to run.
 """
 import argparse
@@ -34,7 +34,7 @@ def listing_version(metadata=METADATA):
 VERSION = listing_version()
 PLATFORM = 'IOS'
 LOCALE = 'en-US'
-COPYRIGHT = '2026 Prompt Hunt, Inc.'
+COPYRIGHT = '2026 Digg Inc.'
 CONTENT_RIGHTS = 'USES_THIRD_PARTY_CONTENT'  # GitHub usernames and avatars, under GitHub's API terms
 RELEASE_TYPE = 'AFTER_APPROVAL'
 INCLUDE = 'localizations,categories,age-rating,review-information'

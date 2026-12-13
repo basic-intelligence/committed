@@ -42,7 +42,7 @@ Run on 2026-11-04 (`spike/apns-h2-spike.js`):
 **Runtime: Cloudflare Workers, as the spec says.** All APNs I/O sits behind the small
 `ApnsSender` interface (`src/apns.ts`), so a transport change wouldn't touch the relay logic.
 
-**Production:** `https://committed-relay.prompt-hunt.workers.dev`, on Prompt Hunt's Cloudflare
+**Production:** `https://relay.gitcommitted.app`, on Digg / Basic Intelligence's Cloudflare
 account (`account_id` in `wrangler.jsonc`), with D1 `committed-relay`. The iOS Release build's
 `COMMITTED_RELAY_URL` points here.
 
@@ -277,7 +277,7 @@ npx wrangler d1 execute committed-relay --remote --command \
   "INSERT INTO board_tokens (token_hash, installation_id, label, created_at) VALUES ('$HASH', '$INSTALLATION', 'Office Frame', unixepoch())"
 
 curl -H "Authorization: Bearer $TOKEN" \
-  "https://committed-relay.prompt-hunt.workers.dev/v1/installations/$INSTALLATION/board?window=daily"
+  "https://relay.gitcommitted.app/v1/installations/$INSTALLATION/board?window=daily"
 ```
 
 Keep the token out of the repository. Only its hash is in D1, so a lost token can't be recovered:
@@ -317,7 +317,7 @@ the office Frame iframes it (ticket #83; ADR 0001 in `addisonk/glance`).
   with the same page in a quiet "Size not supported" state that never asks for a board; the
   asked-for size isn't echoed. `layout=standby`, the address from before sizes, still serves
   medium; another `layout` is a `404`. With both, `size` decides.
-- **Address:** `https://committed-relay.prompt-hunt.workers.dev/v1/widget?size=medium#installation=<id>&token=<board read token>`,
+- **Address:** `https://relay.gitcommitted.app/v1/widget?size=medium#installation=<id>&token=<board read token>`,
   and the same with `size=small` or `size=large`: only `size` changes.
   The installation ID and token are in the **fragment**, which browsers never send to a server.
   The page calls `GET /v1/installations/{id}/board?window=daily` on the same origin (no CORS)

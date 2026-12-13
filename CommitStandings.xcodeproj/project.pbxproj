@@ -1093,7 +1093,7 @@
 				CODE_SIGN_ENTITLEMENTS = CommitStandingsLiveRank/CommitStandingsLiveRank.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = R36J43WZ34;
+				DEVELOPMENT_TEAM = 82P3N9JUM7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CommitStandingsLiveRank/Info.plist;
@@ -1104,7 +1104,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.5;
+				MARKETING_VERSION = 1.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.addisonk.CommitStandings.iOS.LiveRank;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1127,7 +1127,7 @@
 				COMMITTED_APNS_ENVIRONMENT = sandbox;
 				COMMITTED_RELAY_URL = "";
 				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = R36J43WZ34;
+				DEVELOPMENT_TEAM = 82P3N9JUM7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CommitStandingsiOS/Info.plist;
@@ -1144,7 +1144,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.5;
+				MARKETING_VERSION = 1.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.addisonk.CommitStandings.iOS;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1262,7 +1262,7 @@
 				CODE_SIGN_ENTITLEMENTS = CommitStandingsLiveRank/CommitStandingsLiveRank.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = R36J43WZ34;
+				DEVELOPMENT_TEAM = 82P3N9JUM7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CommitStandingsLiveRank/Info.plist;
@@ -1273,7 +1273,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.5;
+				MARKETING_VERSION = 1.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.addisonk.CommitStandings.iOS.LiveRank;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1293,7 +1293,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = R36J43WZ34;
+				DEVELOPMENT_TEAM = 82P3N9JUM7;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.1;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1321,7 +1321,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = R36J43WZ34;
+				DEVELOPMENT_TEAM = 82P3N9JUM7;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.1;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1453,9 +1453,9 @@
 				CODE_SIGN_ENTITLEMENTS = CommitStandingsiOS/CommitStandingsiOS.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				COMMITTED_APNS_ENVIRONMENT = production;
-				COMMITTED_RELAY_URL = "https://committed-relay.prompt-hunt.workers.dev";
+				COMMITTED_RELAY_URL = "https://relay.gitcommitted.app";
 				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = R36J43WZ34;
+				DEVELOPMENT_TEAM = 82P3N9JUM7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CommitStandingsiOS/Info.plist;
@@ -1472,7 +1472,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.5;
+				MARKETING_VERSION = 1.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.addisonk.CommitStandings.iOS;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;

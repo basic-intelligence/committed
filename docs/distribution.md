@@ -273,7 +273,7 @@ The app reads two build settings through its Info.plist:
 
 | Setting | Debug | Release | Meaning |
 |---|---|---|---|
-| `COMMITTED_RELAY_URL` | empty | `https://committed-relay.prompt-hunt.workers.dev` | Base URL of the Committed relay. Empty = no relay: Live rank stays phase 1. |
+| `COMMITTED_RELAY_URL` | empty | `https://relay.gitcommitted.app` | Base URL of the Committed relay. Empty = no relay: Live rank stays phase 1. |
 | `COMMITTED_APNS_ENVIRONMENT` | `sandbox` | `production` | Sent to the relay so it pushes through the APNs host that matches `aps-environment`. |
 
 Set `COMMITTED_RELAY_URL` to the deployed relay (for example `https://committed-relay.<subdomain>.workers.dev`)
@@ -300,7 +300,7 @@ relay pushes it through `api.push.apple.com`.
 
 ### TestFlight
 
-The iOS targets sign with the Prompt Hunt team (`R36J43WZ34`), set as `DEVELOPMENT_TEAM` on those
+The iOS targets sign with the Digg Inc. team (`82P3N9JUM7`), set as `DEVELOPMENT_TEAM` on those
 targets only; the Mac app keeps signing with the team `package-release.sh` passes. Another developer
 owns the App Store name "Committed", so the listing is **Committed: Commit Leaderboard**; the home
 screen still shows "Committed" (`CFBundleDisplayName`). `ITSAppUsesNonExemptEncryption = NO` (HTTPS
@@ -323,7 +323,7 @@ Release build, uploads it, releases it to every tester, and then submits it to A
 
 TestFlight:
 
-- **Prompt Hunt** (internal, team members) gets every build as soon as it processes.
+- **Digg Inc.** (internal, team members) gets every build as soon as it processes.
 - **Friends** (external, for example people outside the team) gets each build after TestFlight beta
   review, which the script submits. The first build of a version takes a few hours to a day;
   later builds are usually approved quickly. Add people with

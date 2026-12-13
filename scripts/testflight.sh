@@ -9,7 +9,7 @@
 #   2. Archives the CommitStandingsiOS scheme (Release, so it uses the deployed relay) and uploads it.
 #   3. Waits for processing, adds the build to the external "Friends" group, and submits it
 #      for TestFlight beta review. Testers get it once Apple approves it. The internal
-#      "Prompt Hunt" group gets every build without review.
+#      "Digg Inc." group gets every build without review.
 #   4. Submits the build to App Review as the version appstore/metadata is for
 #      (scripts/appstore_submit.py), released as soon as Apple approves it. Skip this with
 #      --testflight-only, only when someone asked for a TestFlight-only build. While an earlier
@@ -24,10 +24,10 @@
 # .agents/rules/testflight-notes.md requires: plain text, category headings and bullets kept.
 # The script won't upload without them, and prints back what App Store Connect saved.
 #
-# Needs the asc CLI signed in to the Prompt Hunt team, and the team API key file for Xcode's
+# Needs the asc CLI signed in to the Digg Inc. team, and the team API key file for Xcode's
 # cloud signing. Override any of these with environment variables:
 #   ASC_KEY_ID              default: asc's default credential
-#   ASC_ISSUER_ID           default: Prompt Hunt's issuer
+#   ASC_ISSUER_ID           default: Digg Inc.'s issuer
 #   ASC_PRIVATE_KEY_PATH    default: ~/.asc/keys/AuthKey_<ASC_KEY_ID>.p8
 #   TESTFLIGHT_GROUPS       default: Friends (external groups to add the build to)
 #
@@ -35,7 +35,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_ID="6831797452"   # App Store Connect: Committed: Commit Leaderboard
-TEAM_ID="R36J43WZ34"  # Prompt Hunt, Inc.
+TEAM_ID="82P3N9JUM7"  # Digg Inc.
 BETA_GROUPS="${TESTFLIGHT_GROUPS:-Friends}"
 OUT_DIR="${ROOT_DIR}/build/testflight"
 
@@ -75,7 +75,7 @@ ASC_KEY_ID="${ASC_KEY_ID:-$(asc auth status --output json | python3 -I -c '
 import json, sys
 creds = json.load(sys.stdin).get("credentials", [])
 print(next((c["keyId"] for c in creds if c.get("isDefault")), ""))')}"
-ASC_ISSUER_ID="${ASC_ISSUER_ID:-c70979ec-ce57-4352-9479-32ca1309ce3a}"
+ASC_ISSUER_ID="${ASC_ISSUER_ID:-69a6de6f-b975-47e3-e053-5b8c7c11a4d1}"
 ASC_PRIVATE_KEY_PATH="${ASC_PRIVATE_KEY_PATH:-${HOME}/.asc/keys/AuthKey_${ASC_KEY_ID}.p8}"
 if [[ -z "${ASC_KEY_ID}" || ! -f "${ASC_PRIVATE_KEY_PATH}" ]]; then
   echo "error: no App Store Connect API key. Sign asc in (asc auth login) or set ASC_KEY_ID and ASC_PRIVATE_KEY_PATH." >&2
