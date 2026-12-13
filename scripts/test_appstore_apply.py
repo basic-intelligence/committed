@@ -41,7 +41,7 @@ class ListingFileTests(unittest.TestCase):
 
     def test_every_age_rating_answer_is_none_or_false(self):
         answers = listing()['age-rating.json']
-        self.assertEqual(len(answers), 27)  # 11 booleans, 13 frequencies, 3 overrides
+        self.assertEqual(len(answers), 29)  # 13 booleans, 13 frequencies, 3 overrides
         self.assertTrue(all(value in (False, 'NONE') for value in answers.values()))
 
     def test_limits_are_apples(self):
