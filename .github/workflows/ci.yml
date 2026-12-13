@@ -5,13 +5,135 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      windows: ${{ steps.filter.outputs.windows }}
+      mac: ${{ steps.filter.outputs.mac }}
+      site: ${{ steps.filter.outputs.site }}
+      relay: ${{ steps.filter.outputs.relay }}
+    steps:
+      - name: Determine affected jobs
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+
+          def write_outputs(flags: dict[str, bool], reason: str) -> None:
+              print(f"Affected jobs ({reason}): {json.dumps(flags, sort_keys=True)}")
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+                  for key, value in flags.items():
+                      out.write(f"{key}={'true' if value else 'false'}\n")
+
+          all_true = {"windows": True, "mac": True, "site": True, "relay": True}
+
+          if os.environ.get("EVENT_NAME") != "pull_request" or not os.environ.get("PR_NUMBER"):
+              write_outputs(all_true, f"event={os.environ.get('EVENT_NAME', 'unknown')}")
+              raise SystemExit(0)
+
+          repo = os.environ["REPOSITORY"]
+          pr_number = os.environ["PR_NUMBER"]
+          proc = subprocess.run(
+              [
+                  "gh",
+                  "api",
+                  "--paginate",
+                  f"repos/{repo}/pulls/{pr_number}/files?per_page=100",
+                  "--jq",
+                  ".[] | {filename, previous_filename} | tojson",
+              ],
+              capture_output=True,
+              text=True,
+              check=False,
+          )
+          if proc.returncode != 0:
+              print(f"Failed to list PR files (exit {proc.returncode}); failing open: {proc.stderr.strip()}")
+              write_outputs(all_true, "api-error-fail-open")
+              raise SystemExit(0)
+
+          try:
+              entries = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+          except json.JSONDecodeError as err:
+              print(f"Failed to parse PR files; failing open: {err}")
+              write_outputs(all_true, "parse-error-fail-open")
+              raise SystemExit(0)
+
+          if not entries or len(entries) >= 3000:
+              write_outputs(all_true, f"count={len(entries)}-fail-open")
+              raise SystemExit(0)
+
+          paths: list[str] = []
+          for entry in entries:
+              if entry.get("filename"):
+                  paths.append(entry["filename"])
+              if entry.get("previous_filename"):
+                  paths.append(entry["previous_filename"])
+
+          run = {"windows": False, "mac": False, "site": False, "relay": False}
+          for path in paths:
+              if path == ".github/workflows/ci.yml":
+                  write_outputs(all_true, "workflow-changed")
+                  raise SystemExit(0)
+
+              if (
+                  path.startswith("windows/")
+                  or path.startswith("fixtures/")
+                  or path in {
+                      "CommitStandings/Info.plist",
+                      "site/lib/glyph.ts",
+                      "docs/design/committed-app-icon.svg",
+                      ".github/workflows/windows-release.yml",
+                  }
+              ):
+                  run["windows"] = True
+
+              if (
+                  path.startswith("CommitStandings/")
+                  or path.startswith("CommitStandingsTests/")
+                  or path.startswith("CommitStandings.xcodeproj/")
+                  or path.startswith("CommitStandingsiOS/Fonts/")
+                  or path.startswith("fixtures/")
+                  or path == "project.yml"
+              ):
+                  run["mac"] = True
+
+              if path.startswith("site/"):
+                  run["site"] = True
+
+              if path.startswith("relay/") or path.startswith("fixtures/"):
+                  run["relay"] = True
+
+          write_outputs(run, f"pr-files={len(entries)}")
+          PY
+
   windows:
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      # Keep CI release builds fast without altering Cargo.toml (used by windows-release.yml).
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     defaults:
       run:
         working-directory: windows
@@ -19,12 +141,23 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          sparse-checkout: |
+            windows
+            fixtures
+            CommitStandings
+            site/lib
+            docs/design
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: windows/package-lock.json
       - run: rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            windows/core
+            windows/src-tauri
       - run: npm ci
       - run: npm run version:check
       - run: npm run test:core
@@ -40,39 +173,79 @@ jobs:
           if-no-files-found: error
 
   mac:
-    runs-on: macos-26
+    needs: changes
+    # Required check on main: stay green on ubuntu-latest when a PR does not touch macOS inputs.
+    runs-on: ${{ needs.changes.outputs.mac == 'true' && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
+      - name: Skip macOS checks (no macOS inputs changed)
+        if: needs.changes.outputs.mac != 'true'
+        run: echo "Skipping macOS build and tests (no macOS inputs changed in this PR)."
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: needs.changes.outputs.mac == 'true'
         with:
           persist-credentials: false
+          sparse-checkout: |
+            CommitStandings
+            CommitStandingsTests
+            CommitStandings.xcodeproj
+            CommitStandingsiOS
+            CommitStandingsLiveRank
+            CommitStandingsiOSTests
+            fixtures
+      - name: Cache Swift packages
+        if: needs.changes.outputs.mac == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/spm
+          key: spm-${{ runner.os }}-${{ hashFiles('CommitStandings.xcodeproj/project.pbxproj') }}
+          restore-keys: |
+            spm-${{ runner.os }}-
       - name: Build and test without distribution credentials
+        if: needs.changes.outputs.mac == 'true'
         run: >-
           xcodebuild -scheme CommitStandings -configuration Debug
-          -destination 'platform=macOS' CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-
-          DEVELOPMENT_TEAM= build test
+          -destination 'platform=macOS' -clonedSourcePackagesDirPath .build/spm
+          -enableCodeCoverage NO CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-
+          DEVELOPMENT_TEAM= test
 
   site:
+    needs: changes
+    # Required check on main: stay green when a PR does not touch site inputs.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:
         working-directory: site
     steps:
+      - name: Skip site checks (no site inputs changed)
+        if: needs.changes.outputs.site != 'true'
+        working-directory: .
+        run: echo "Skipping site checks (no site inputs changed in this PR)."
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: needs.changes.outputs.site == 'true'
         with:
           persist-credentials: false
+          sparse-checkout: |
+            site
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: needs.changes.outputs.site == 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: site/package-lock.json
-      - run: npm ci
-      - run: npm run build
-      - run: npm run typecheck
-      - run: npm test
+      - if: needs.changes.outputs.site == 'true'
+        run: npm ci
+      - if: needs.changes.outputs.site == 'true'
+        run: npm run build
+      - if: needs.changes.outputs.site == 'true'
+        run: npm run typecheck
+      - if: needs.changes.outputs.site == 'true'
+        run: npm test
 
   relay:
+    needs: changes
+    if: needs.changes.outputs.relay == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -82,6 +255,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          sparse-checkout: |
+            relay
+            fixtures
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: relay/.nvmrc
@@ -90,5 +266,18 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npx playwright install --with-deps chromium
+      - name: Resolve Playwright version
+        id: playwright-version
+        run: >-
+          echo "version=$(node -p "JSON.parse(require('node:fs').readFileSync('node_modules/@playwright/test/package.json', 'utf8')).version")"
+          >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-shell-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --only-shell chromium
       - run: npm run test:browser
