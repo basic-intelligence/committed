@@ -37,7 +37,7 @@ attachments and verified inline; the UI evidence rule has the workflow.
 
 ## Cloudflare account
 
-- Target **Digg / Basic Intelligence**, account ID `dccfa5dcac6fb4f571fd9d32af745a8d` (`cf --profile basic-intelligence`), for `gitcommitted.app` DNS/Web Analytics and the new `committed-relay` D1 database. The live Committed relay Worker (`committed-relay.prompt-hunt.workers.dev`) remains on **Prompt Hunt**, account ID `b5438d46cc2771671a2aeba8cb802a4d` (`cf --profile default`), until the iPhone App Store Connect transfer to Digg Inc. completes.
+- Target **Digg / Basic Intelligence**, account ID `dccfa5dcac6fb4f571fd9d32af745a8d` (`cf --profile basic-intelligence`), for `gitcommitted.app` DNS/Web Analytics and the `committed-relay` Worker/D1 (`relay.gitcommitted.app`).
 - On Addison's Mac, pass `CLOUDFLARE_ACCOUNT_ID` explicitly for account-scoped CLI operations and verify the login with `cf --profile <name> auth whoami`. Never infer the target from the login, profile name or account-list order.
 - This profile is local machine setup. Other hosts and CI need their own authorized credentials for the same account. An existing `CLOUDFLARE_API_TOKEN` overrides profile credentials; check its presence without printing it.
 - Preserve this repository's existing MCP and deployment workflows. Wrangler and MCP authenticate independently; a `cf` profile does not authorize either. Keep existing Wrangler projects on Wrangler and do not run `cf migrate` or change deployment targets merely to use the CLI.
@@ -101,7 +101,7 @@ After publishing, confirm (the script does this automatically):
 
 **Ship merged, verified iPhone app changes to both TestFlight and the App Store** unless the request
 says TestFlight only. Upload with `scripts/testflight.sh` from a clean `main`. It releases each build to
-both TestFlight groups (internal **Prompt Hunt**, and external **Friends** after beta review), then
+both TestFlight groups (internal **Digg Inc.**, and external **Friends** after beta review), then
 `scripts/appstore_submit.py` submits it to App Review as the version `appstore/metadata` is for,
 released as soon as Apple approves it. Pass `--testflight-only` only when someone asked for that.
 Don't upload from Xcode's Organizer or with a bare `xcodebuild` export: that build never reaches

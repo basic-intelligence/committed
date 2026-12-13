@@ -2,10 +2,13 @@
   // Committed relay: keeps Live rank current while the iPhone app is closed. See README.md.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "committed-relay",
-  // Prompt Hunt's Cloudflare account; deploys to committed-relay.prompt-hunt.workers.dev.
-  "account_id": "b5438d46cc2771671a2aeba8cb802a4d",
+  // Digg / Basic Intelligence Cloudflare account; deploys to relay.gitcommitted.app.
+  "account_id": "dccfa5dcac6fb4f571fd9d32af745a8d",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
+  "routes": [
+    { "pattern": "relay.gitcommitted.app", "custom_domain": true }
+  ],
   // The web widget's static files (widget/), bundled into the Worker and served by src/widget.ts.
   "rules": [
     { "type": "Text", "globs": ["**/widget/*.html", "**/widget/*.css", "**/widget/*.js"], "fallthrough": true },
@@ -17,7 +20,7 @@
     {
       "binding": "DB",
       "database_name": "committed-relay",
-      "database_id": "03ee761d-a453-4f36-8cfa-45e2bd52fcfa",
+      "database_id": "00b310df-d280-4921-857b-9c1c98e334ad",
       "migrations_dir": "migrations"
     }
   ],

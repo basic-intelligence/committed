@@ -39,7 +39,7 @@ export interface BoardState {
   updatedAt: number;
 }
 
-export const RELAY_URL = process.env.NEXT_PUBLIC_COMMITTED_RELAY_URL ?? "https://committed-relay.prompt-hunt.workers.dev";
+export const RELAY_URL = process.env.NEXT_PUBLIC_COMMITTED_RELAY_URL ?? "https://relay.gitcommitted.app";
 export const KRAKEN_URL = "https://gitcommitted.app/kraken";
 export const STORAGE_KEY = "committed.kraken.v1";
 /** The relay's cap counts you, so 99 rivals. */

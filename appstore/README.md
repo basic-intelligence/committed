@@ -19,7 +19,7 @@ folder under `metadata/version/`, and `appstore_apply.py` reads it from there.
 [`scripts/appstore_apply.py`](../scripts/appstore_apply.py) also sets what `asc metadata`
 doesn't cover:
 
-- copyright: "2026 Prompt Hunt, Inc."
+- copyright: "2026 Digg Inc."
 - content rights: uses third-party content (GitHub usernames and avatars)
 - price: Free
 - availability: every territory, and new ones automatically
@@ -35,7 +35,7 @@ python3 scripts/appstore_apply.py --dry-run   # show what would change
 python3 scripts/appstore_apply.py             # apply it
 ```
 
-It needs `asc` signed in with the Prompt Hunt API key (`asc auth status`). Each step reads App
+It needs `asc` signed in with the Digg Inc. API key (`asc auth status`). Each step reads App
 Store Connect first and writes only what differs, so a second run prints "No changes."
 Then check the version:
 

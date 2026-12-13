@@ -2,6 +2,12 @@
 
 User-facing changes by platform and version. See the [desktop releases](https://github.com/basic-intelligence/commit-standings-releases/releases) and the [App Store](https://apps.apple.com/app/committed-commit-leaderboard/id6831797452) for availability.
 
+## iPhone 1.1.6
+
+### Improvements
+
+- Live rank and notifications now run on our new relay service for more reliable background updates.
+
 ## iPhone 1.1.5
 
 ### New features
