@@ -185,11 +185,6 @@ See [native checks](docs/IOS_CHECKS.md).
 
 ## Agent skills
 
-### Founder updates
-
-For `founder-update` reporting only, resolve the company slug
-`basic-intelligence` through the founder’s own profile configuration.
-
 ### Issue tracker
 
 Issues and specs live in GitHub Issues on `basic-intelligence/committed`. See `docs/agents/issue-tracker.md`.
