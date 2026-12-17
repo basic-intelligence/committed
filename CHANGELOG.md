@@ -2,6 +2,12 @@
 
 User-facing changes by platform and version. See the [desktop releases](https://github.com/basic-intelligence/commit-standings-releases/releases) and the [App Store](https://apps.apple.com/app/committed-commit-leaderboard/id6831797452) for availability.
 
+## iPhone 1.1.7
+
+### Improvements
+
+- Share face-off puts you and a friend side by side in an arcade matchup. Larger portraits, bright green username badges and big totals make the score easy to read in a square post or story.
+
 ## iPhone 1.1.6
 
 ### Improvements

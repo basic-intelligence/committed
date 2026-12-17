@@ -1,12 +1,6 @@
 import SwiftUI
 import UIKit
 
-// Share face-off, in the bar of someone else's person view: you and them side by side on the same
-// Window, as an image for the share sheet. Contributions only, no rank. Drawn the way Share board
-// and Challenge draw theirs: a fixed-size SwiftUI card on the board's squares, rendered with
-// `ImageRenderer` (`ShareImageRenderer`). Unlike Challenge it works over Today, 7 days and 30 days,
-// and carries no link, so it reads the same whoever is ahead.
-
 /// You against `friend` over one Window, as the Board counts it: each person's own total for the
 /// Window (`ContributionHistory.total(for:asOf:)`), so the numbers match the Board's.
 struct FaceOff: Equatable, Sendable {
@@ -17,32 +11,10 @@ struct FaceOff: Equatable, Sendable {
     let window: ContributionWindow
     let yourTotal: Int
     let theirTotal: Int
-    /// The days counted, as the image prints them: "Nov 22", "Nov 16 – Nov 22".
+    /// The days counted, as the image prints them: "Nov 22", "Nov 16 to Nov 22".
     let rangeText: String
     /// Numbers are grouped for this locale: "1,204".
     var locale: Locale = .current
-
-    /// Whose number is lime: the leader's, or both when level.
-    var youLead: Bool { yourTotal >= theirTotal }
-    var theyLead: Bool { theirTotal >= yourTotal }
-
-    /// How much of the bar is yours: half when neither of you has contributed.
-    var yourShare: Double {
-        let combined = yourTotal + theirTotal
-        return combined == 0 ? 0.5 : Double(yourTotal) / Double(combined)
-    }
-
-    /// The eyebrow over the card: "Head to head · 7 days".
-    var eyebrow: String { "Head to head · \(window.shortTitle)" }
-
-    /// "Who shipped more" and the Window, as Share board's headline words them.
-    var when: String {
-        switch window {
-        case .daily: "today?"
-        case .weekly: "this week?"
-        case .monthly: "in 30 days?"
-        }
-    }
 
     func formatted(_ total: Int) -> String {
         total.formatted(.number.locale(locale))
@@ -74,197 +46,182 @@ extension FaceOff {
         self.init(you: you, friend: friend, window: window,
                   yourTotal: mine.total(for: window, asOf: reference),
                   theirTotal: theirs.total(for: window, asOf: reference),
-                  rangeText: first == last ? first : "\(first) – \(last)", locale: locale)
+                  rangeText: first == last ? first : "\(first) to \(last)", locale: locale)
     }
 }
 
 // MARK: - The image
 
-/// Square (1080 × 1080) or story (1080 × 1920): the squares, "Head to head · 7 days", on a story the
-/// headline, then you and them with your totals and a bar, and Committed at the foot.
+/// A single 720-unit design grid for the share preview and both PNG sizes.
 struct FaceOffCard: View {
     let faceOff: FaceOff
     let format: BoardShareFormat
-    /// Saved avatars: a renderer can't wait for network images.
     var savedAvatars: AvatarCache? = .shared
+    var portraits: [String: UIImage] = [:]
+
+    private var story: Bool { format == .story }
+    private var top: CGFloat { story ? 307 : 14 }
+    private var bottom: CGFloat { story ? 847 : 426 }
 
     var body: some View {
-        let canvas = format.canvas
-        ZStack {
-            Color.ink
-            BoardShareSquareField(brightness: format == .story ? 1 : 0.55)
-            if format == .story {
-                // The squares fade out behind the headline, so it reads.
-                LinearGradient(colors: [Color.ink.opacity(0.94), Color.ink.opacity(0.8), Color.ink.opacity(0)],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 470)
-                    .frame(maxHeight: .infinity, alignment: .top)
+        let mine = portraits[faceOff.you] ?? savedAvatars?.image(for: faceOff.you)
+        let theirs = portraits[faceOff.friend] ?? savedAvatars?.image(for: faceOff.friend)
+        Canvas { context, size in
+            let scale = size.width / 720
+            context.scaleBy(x: scale, y: scale)
+            let height = size.height / scale
+            context.fill(Path(CGRect(x: 0, y: 0, width: 720, height: height)), with: .color(.lime))
+            let frame = polygon([(14, 39), (39, 14), (681, 14), (706, 39),
+                                 (706, height - 39), (681, height - 14), (39, height - 14), (14, height - 39)])
+            context.clip(to: frame)
+            context.fill(frame, with: .color(Color(white: 0.065)))
+            if story {
+                label("Who shipped", in: context, at: (360, 145), size: 98, width: 638, color: .white)
+                label("more?", in: context, at: (360, 238), size: 102, width: 638, color: .lime)
             }
-            LinearGradient(colors: [Color.ink.opacity(0), Color.ink.opacity(0.85), Color.ink.opacity(0.95)],
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: format == .story ? 300 : 150)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-            VStack(spacing: 0) {
-                Text(faceOff.eyebrow)
-                    .font(.system(size: 16, weight: .semibold, design: .monospaced))
-                    .tracking(1.2)
-                    .textCase(.uppercase)
-                    .foregroundStyle(Color.lime)
-                    .padding(.top, format == .story ? 104 : 40)
-                if format == .story {
-                    FaceOffHeadline(faceOff: faceOff)
-                        .padding(.top, 22)
-                    Spacer(minLength: 24)
-                } else {
-                    Spacer(minLength: 0)
-                }
-                FaceOffVersus(faceOff: faceOff, compact: format == .square)
-                Spacer(minLength: 0)
-                BoardShareFooter(peopleCount: 0)
-                    .padding(.bottom, format == .story ? 72 : 26)
-            }
-            .padding(.horizontal, 32)
+            portrait(mine, login: faceOff.you, right: false, in: context)
+            portrait(theirs, login: faceOff.friend, right: true, in: context)
+            drawSplit(in: context)
+            context.fill(polygon([(217, 13), (503, 13), (475, 65), (245, 65)]), with: .color(.lime))
+            context.fill(TrophyGlyph().path(in: CGRect(x: 267, y: 20, width: 32, height: 32)), with: .color(.ink))
+            label("Committed", in: context, at: (380, 36), size: 31, width: 155, color: .ink)
+            player(faceOff.you, total: faceOff.yourTotal, right: false, in: context)
+            player(faceOff.friend, total: faceOff.theirTotal, right: true, in: context)
+            drawDate(in: context)
         }
-        .frame(width: canvas.width, height: canvas.height)
-        .clipped()
-        // An image looks the same whatever the phone's settings, as Share board's do.
+        .frame(width: format.canvas.width, height: format.canvas.height)
         .environment(\.colorScheme, .dark)
-        .environment(\.dynamicTypeSize, .large)
-        .environment(\.avatarFallbackStyle, .committed)
-        .environment(\.loadsGitHubAvatars, false)
-        .environment(\.savedAvatars, savedAvatars)
     }
-}
 
-/// "Who shipped more", then the Window in lime on its own line, so it never breaks mid-phrase.
-private struct FaceOffHeadline: View {
-    let faceOff: FaceOff
-
-    var body: some View {
-        Text("Who shipped more\n\(Text(faceOff.when).foregroundStyle(Color.lime))")
-            .font(CommittedType.display(54, relativeTo: .largeTitle))
-            .displayTracking(54)
-            .foregroundStyle(.white)
-            .multilineTextAlignment(.center)
-            .lineSpacing(-4)
-            .frame(maxWidth: .infinity)
+    private func polygon(_ points: [(CGFloat, CGFloat)]) -> Path {
+        Path { path in
+            path.addLines(points.map { CGPoint(x: $0.0, y: $0.1) })
+            path.closeSubpath()
+        }
     }
-}
 
-/// You and them, a VS between, the leader's total in lime (both when level), a bar of how the two
-/// totals divide, and the days counted.
-private struct FaceOffVersus: View {
-    let faceOff: FaceOff
-    /// The square has less height to spend.
-    let compact: Bool
+    /// Measure before condensing so even long handles stay inside their own plate.
+    private func label(_ string: String, in context: GraphicsContext, at center: (CGFloat, CGFloat),
+                       size: CGFloat, width: CGFloat, color: Color, compression: CGFloat = 1,
+                       slant: CGFloat = 0) {
+        var layer = context
+        let text = layer.resolve(Text(string).font(.custom(CommittedType.displayFace, fixedSize: size))
+            .tracking(-size * 0.025).foregroundStyle(color))
+        let naturalWidth = text.measure(in: CGSize(width: 5000, height: 500)).width
+        let fit = min(compression, width / max(1, naturalWidth))
+        layer.translateBy(x: center.0, y: center.1)
+        layer.concatenate(CGAffineTransform(a: fit, b: 0, c: slant, d: min(1, fit / 0.68), tx: 0, ty: 0))
+        layer.draw(text, at: .zero)
+    }
 
-    var body: some View {
-        VStack(spacing: compact ? 20 : 26) {
-            HStack(alignment: .top, spacing: 0) {
-                side(login: faceOff.you, total: faceOff.yourTotal, leads: faceOff.youLead)
-                Text("VS")
-                    .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                    .tracking(1)
-                    .foregroundStyle(Color.muted)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 6)
-                    .background(Color.ink, in: .capsule)
-                    .overlay { Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1) }
-                    .padding(.top, compact ? 26 : 34)
-                side(login: faceOff.friend, total: faceOff.theirTotal, leads: faceOff.theyLead)
+    private func portrait(_ image: UIImage?, login: String, right: Bool, in context: GraphicsContext) {
+        var layer = context
+        let edge: CGFloat = right ? 720 : 0
+        layer.clip(to: polygon([(edge, top), (435, top), (285, bottom), (edge, bottom - 30)]))
+        let x: CGFloat = right ? 553 : 167
+        let height = bottom - top
+        let bounds = CGRect(x: 0, y: top, width: 720, height: height)
+        layer.fill(Path(bounds), with: .color(AvatarColor.color(for: login)))
+        if let image {
+            // Preserve the original orientation, including lettering in a GitHub avatar.
+            let scale = max(540 / image.size.width, height / image.size.height)
+            let width = image.size.width * scale
+            layer.draw(Image(uiImage: image), in: CGRect(x: x - width / 2, y: top - (story ? 0 : 34),
+                                                        width: width, height: image.size.height * scale))
+        } else {
+            label(AvatarColor.letterInitials(for: login), in: layer, at: (right ? 570 : 150, bounds.midY),
+                  size: 134, width: 180, color: .white)
+        }
+    }
+
+    private func drawSplit(in context: GraphicsContext) {
+        var layer = context
+        let middle = (top + bottom) / 2
+        layer.clip(to: polygon([(0, top), (720, top), (720, bottom - 30), (360, bottom), (0, bottom - 30)]))
+        // Static halftone and repeatable speed lines, identical on every render.
+        var dots = Path()
+        for y in stride(from: top, to: bottom, by: 5) {
+            for x in stride(from: 0, to: 720, by: 5) {
+                dots.addEllipse(in: CGRect(x: CGFloat(x), y: y, width: 2.5, height: 2.5))
             }
-            FaceOffBar(faceOff: faceOff)
-            Text(faceOff.rangeText)
-                .font(.system(size: 15, weight: .medium, design: .monospaced))
-                .tracking(0.8)
-                .textCase(.uppercase)
-                .foregroundStyle(Color.soft)
         }
-        .padding(compact ? 24 : 28)
-        .background(Color.ink, in: .rect(cornerRadius: 28))
-        .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(Color.white.opacity(0.14), lineWidth: 1) }
+        layer.fill(dots, with: .color(.black.opacity(0.36)))
+        func sample(_ i: Int) -> CGFloat {
+            abs(sin(CGFloat(i) * 413.72 + 11.3) * 317.331).truncatingRemainder(dividingBy: 1)
+        }
+        for i in 0..<128 {
+            let x = sample(i) * 720
+            let y = i.isMultiple(of: 2) ? bottom : top
+            let reach = 0.045 + 0.57 * pow(sample(i * 7 + 3), 3)
+            let ray = polygon([(x, y), (x + (360 - x) * reach, y + (middle - y) * reach),
+                               (x + 1 + 6 * sample(i + 153), y)])
+            let color: Color = i % 5 == 1 ? .white : .black
+            layer.fill(ray, with: .color(color.opacity(0.12 + 0.53 * sample(i + 102))))
+        }
+        let split = Path { $0.addLines([CGPoint(x: 435, y: top), CGPoint(x: 285, y: bottom)]) }
+        layer.stroke(split, with: .color(.ink), lineWidth: 24)
+        layer.stroke(split, with: .color(.lime), lineWidth: 7)
+        layer.translateBy(x: 360, y: middle)
+        layer.concatenate(CGAffineTransform(a: 0.94, b: 0, c: -0.30, d: 1, tx: 0, ty: 0))
+        for (x, width) in [(-101, 6), (-89, 178), (95, 6)] {
+            layer.fill(Path(CGRect(x: x, y: -57, width: width, height: 114)), with: .color(.lime))
+        }
+        label("VS", in: layer, at: (0, 0), size: 109, width: 153, color: .ink)
     }
 
-    private func side(login: String, total: Int, leads: Bool) -> some View {
-        VStack(spacing: compact ? 8 : 12) {
-            AvatarView(username: login, size: compact ? 72 : 92)
-            Text(login)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .frame(maxWidth: .infinity)
-            Text(faceOff.formatted(total))
-                .font(CommittedType.display(compact ? 64 : 76, relativeTo: .largeTitle))
-                .displayTracking(compact ? 64 : 76)
-                .foregroundStyle(leads ? Color.lime : .white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
+    private func player(_ login: String, total: Int, right: Bool, in context: GraphicsContext) {
+        let x: CGFloat = right ? 532 : 188
+        let y = bottom - 12
+        var plate = context
+        plate.translateBy(x: x, y: y)
+        plate.concatenate(CGAffineTransform(a: 1, b: 0, c: -0.25, d: 1, tx: 0, ty: 0))
+        plate.fill(Path(CGRect(x: -126, y: -29, width: 252, height: 58)), with: .color(.lime))
+        for i in 0..<3 {
+            let offset = right ? -138 - i * 10 : 132 + i * 10
+            plate.fill(Path(CGRect(x: offset, y: -29, width: 6 - i, height: 58)), with: .color(.lime))
         }
-        .frame(maxWidth: .infinity)
-    }
-}
-
-/// How the two totals divide: yours on the left, theirs on the right, the leader's in lime. Level
-/// totals are both lime; with nothing from either of you, an empty bar; with nothing from one, the
-/// other's fills it.
-private struct FaceOffBar: View {
-    let faceOff: FaceOff
-
-    var body: some View {
-        GeometryReader { proxy in
-            let gap: CGFloat = 4
-            let both = faceOff.yourTotal > 0 && faceOff.theirTotal > 0
-            let minimum: CGFloat = 10
-            let mine = min(max((proxy.size.width - gap) * faceOff.yourShare, minimum),
-                           proxy.size.width - gap - minimum)
-            Capsule()
-                .fill(Color.white.opacity(0.1))
-                .overlay {
-                    if both {
-                        HStack(spacing: gap) {
-                            Capsule().fill(color(leads: faceOff.youLead)).frame(width: mine)
-                            Capsule().fill(color(leads: faceOff.theyLead))
-                        }
-                    } else if faceOff.yourTotal > 0 {
-                        Capsule().fill(color(leads: true))
-                    } else if faceOff.theirTotal > 0 {
-                        Capsule().fill(color(leads: true))
-                    }
-                }
-        }
-        .frame(height: 10)
-        .accessibilityHidden(true)
+        label("@" + login, in: context, at: (x, y), size: 36, width: 230, color: .ink)
+        let large = max(faceOff.yourTotal, faceOff.theirTotal) >= 1000
+        let size: CGFloat = story ? 217 : 208
+        label(faceOff.formatted(total), in: context, at: (x, (story ? 992 : 541) - (large ? 10 : 0)),
+              size: large ? size * 0.73 : size, width: 299, color: .lime,
+              compression: large ? 0.66 : 0.70, slant: -0.16)
     }
 
-    private func color(leads: Bool) -> Color {
-        leads ? Color.lime : Color.soft.opacity(0.55)
+    private func drawDate(in context: GraphicsContext) {
+        let y: CGFloat = story ? 1156 : 665
+        label(faceOff.rangeText, in: context, at: (360, y), size: 24, width: 240, color: .white)
+        let gap: CGFloat = faceOff.window == .daily ? 75 : 136
+        for direction: CGFloat in [-1, 1] {
+            var side = context
+            side.translateBy(x: 360, y: y)
+            side.scaleBy(x: direction, y: 1)
+            side.fill(Path(CGRect(x: gap, y: -1.5, width: 292 - gap, height: 3)), with: .color(.lime))
+            for x in [270, 280, 290] {
+                side.fill(polygon([(CGFloat(x), -9), (CGFloat(x + 6), -9), (CGFloat(x), 9),
+                                   (CGFloat(x - 6), 9)]), with: .color(.lime))
+            }
+        }
     }
 }
 
 // MARK: - Rendering
 
-@MainActor
-enum FaceOffShareRenderer {
-    /// The image as a PNG in a temporary folder, for the share sheet. Each render replaces the last
-    /// one of the same people, Window and format.
-    static func file(_ faceOff: FaceOff, format: BoardShareFormat, savedAvatars: AvatarCache?) throws -> URL {
-        try ShareImageRenderer.file(FaceOffCard(faceOff: faceOff, format: format, savedAvatars: savedAvatars),
-                                    folder: "faceoff-share", name: faceOff.fileName(format))
+extension FaceOffCard {
+    func file() throws -> URL {
+        try ShareImageRenderer.file(self, folder: "faceoff-share", name: faceOff.fileName(format))
     }
 }
 
-/// The card scaled to fit its preview.
+/// Scale the same card that will be exported into the space above the controls.
 private struct FaceOffSharePreview: View {
-    let faceOff: FaceOff
-    let format: BoardShareFormat
-    let savedAvatars: AvatarCache?
+    let card: FaceOffCard
 
     var body: some View {
         GeometryReader { proxy in
-            let canvas = format.canvas
+            let canvas = card.format.canvas
             let scale = min(proxy.size.width / canvas.width, proxy.size.height / canvas.height)
-            FaceOffCard(faceOff: faceOff, format: format, savedAvatars: savedAvatars)
+            card
                 .scaleEffect(scale)
                 .frame(width: canvas.width * scale, height: canvas.height * scale)
                 .clipShape(.rect(cornerRadius: 18))
@@ -272,7 +229,7 @@ private struct FaceOffSharePreview: View {
                 .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Face-off, \(format.title.lowercased()) image. \(faceOff.accessibilityLabel)")
+        .accessibilityLabel("Face-off, \(card.format.title.lowercased()) image. \(card.faceOff.accessibilityLabel)")
     }
 }
 
@@ -287,6 +244,19 @@ struct FaceOffShareSheet: View {
     @State private var window: ContributionWindow
     @State private var format: BoardShareFormat
     @State private var sharing: SharedFile?
+    @Environment(\.loadsGitHubAvatars) private var loadsGitHubAvatars
+    @State private var portraits: [String: UIImage] = [:]
+
+    // Only the two people in the poster need larger images. Keep the 90 px Live rank cache intact.
+    private func loadPortrait(for login: String) async {
+        guard loadsGitHubAvatars, portraits[login] == nil,
+              let name = UsernameNormalization.normalize(login),
+              let url = URL(string: "https://github.com/\(name).png?size=810"),
+              let (data, response) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 8)),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let image = UIImage(data: data), !Task.isCancelled else { return }
+        portraits[login] = image
+    }
 
     init(friend: String, window: ContributionWindow, format: BoardShareFormat = .square) {
         _friend = State(initialValue: friend)
@@ -302,11 +272,14 @@ struct FaceOffShareSheet: View {
     private var faceOff: FaceOff? { model.faceOff(with: friend, window: window) }
 
     var body: some View {
+        let card = faceOff.map {
+            FaceOffCard(faceOff: $0, format: format, savedAvatars: model.savedAvatars, portraits: portraits)
+        }
         NavigationStack {
             VStack(spacing: 14) {
                 Group {
-                    if let faceOff {
-                        FaceOffSharePreview(faceOff: faceOff, format: format, savedAvatars: model.savedAvatars)
+                    if let card {
+                        FaceOffSharePreview(card: card)
                     } else {
                         // Their calendar hasn't loaded: nothing to compare yet.
                         Text("\(friend)’s contributions are still loading.")
@@ -314,6 +287,13 @@ struct FaceOffShareSheet: View {
                             .foregroundStyle(Color.soft)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
+                }
+                .task(id: faceOff?.you) {
+                    if let faceOff { await loadPortrait(for: faceOff.you) }
+                }
+                .task(id: friend) {
+                    portraits = portraits.filter { $0.key == faceOff?.you || $0.key == friend }
+                    await loadPortrait(for: friend)
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 8)
@@ -338,9 +318,8 @@ struct FaceOffShareSheet: View {
                 .padding(.horizontal, 24)
 
                 Button {
-                    guard let faceOff else { return }
-                    sharing = (try? FaceOffShareRenderer.file(faceOff, format: format, savedAvatars: model.savedAvatars))
-                        .map(SharedFile.init)
+                    guard let card else { return }
+                    sharing = (try? card.file()).map(SharedFile.init)
                 } label: {
                     Label("Share", systemImage: "square.and.arrow.up")
                         .frame(maxWidth: .infinity)
