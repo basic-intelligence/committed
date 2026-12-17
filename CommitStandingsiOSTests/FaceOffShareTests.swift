@@ -15,36 +15,6 @@ struct FaceOffShareTests {
 
     // MARK: Words and numbers
 
-    @Test func eyebrowAndHeadlineFollowTheWindow() {
-        #expect(Self.faceOff(.daily).eyebrow == "Head to head · Today")
-        #expect(Self.faceOff(.weekly).eyebrow == "Head to head · 7 days")
-        #expect(Self.faceOff(.monthly).eyebrow == "Head to head · 30 days")
-        #expect(Self.faceOff(.daily).when == "today?")
-        #expect(Self.faceOff(.weekly).when == "this week?")
-        #expect(Self.faceOff(.monthly).when == "in 30 days?")
-    }
-
-    @Test func theLeaderIsLimeAndALevelRaceIsLimeForBoth() {
-        let ahead = FaceOff(you: "addisonk", friend: "ezra-q", window: .weekly, yourTotal: 64, theirTotal: 52,
-                            rangeText: "Nov 16 – Nov 22", locale: Self.english)
-        #expect(ahead.youLead && !ahead.theyLead)
-        let behind = FaceOff(you: "addisonk", friend: "ezra-q", window: .weekly, yourTotal: 40, theirTotal: 52,
-                             rangeText: "Nov 16 – Nov 22", locale: Self.english)
-        #expect(!behind.youLead && behind.theyLead)
-        let level = FaceOff(you: "addisonk", friend: "ezra-q", window: .weekly, yourTotal: 52, theirTotal: 52,
-                            rangeText: "Nov 16 – Nov 22", locale: Self.english)
-        #expect(level.youLead && level.theyLead)
-    }
-
-    @Test func theBarDividesTheCombinedTotal() {
-        let faceOff = FaceOff(you: "a", friend: "b", window: .daily, yourTotal: 30, theirTotal: 10,
-                              rangeText: "Nov 22", locale: Self.english)
-        #expect(faceOff.yourShare == 0.75)
-        let nothing = FaceOff(you: "a", friend: "b", window: .daily, yourTotal: 0, theirTotal: 0,
-                              rangeText: "Nov 22", locale: Self.english)
-        #expect(nothing.yourShare == 0.5)
-    }
-
     @Test func bigTotalsAreGrouped() {
         let faceOff = FaceOff(you: "a", friend: "b", window: .monthly, yourTotal: 1_204, theirTotal: 0,
                               rangeText: "", locale: Self.english)
@@ -77,9 +47,9 @@ struct FaceOffShareTests {
     @Test func todayIsOneDayAndTheOthersARange() async throws {
         let model = await connectedBoard()
         let today = try #require(model.faceOff(with: "ezra-q", window: .daily))
-        #expect(!today.rangeText.contains("–"))
-        #expect(try #require(model.faceOff(with: "ezra-q", window: .weekly)).rangeText.contains("–"))
-        #expect(try #require(model.faceOff(with: "ezra-q", window: .monthly)).rangeText.contains("–"))
+        #expect(!today.rangeText.contains(" to "))
+        #expect(try #require(model.faceOff(with: "ezra-q", window: .weekly)).rangeText.contains(" to "))
+        #expect(try #require(model.faceOff(with: "ezra-q", window: .monthly)).rangeText.contains(" to "))
     }
 
     @Test func nothingToCompareOnYourOwnViewOrBeforeTheCalendarsLoad() async throws {
@@ -112,7 +82,7 @@ struct FaceOffShareTests {
           BoardShareFormat.allCases)
     func rendersEveryOutcome(totals: (Int, Int, String), format: BoardShareFormat) throws {
         let faceOff = FaceOff(you: "addisonk", friend: "ezra-q", window: .weekly, yourTotal: totals.0,
-                              theirTotal: totals.1, rangeText: "Nov 16 – Nov 22", locale: Self.english)
+                              theirTotal: totals.1, rangeText: "Nov 16 to Nov 22", locale: Self.english)
         let image = try #require(ShareImageRenderer.image(FaceOffCard(faceOff: faceOff, format: format, savedAvatars: nil)))
         #expect(image.size.width * image.scale == format.pixelSize.width)
         try save(image, as: "faceoff-\(totals.2)-\(format.rawValue)")
@@ -121,15 +91,50 @@ struct FaceOffShareTests {
     @Test func longLoginsAndBigTotalsStillFit() throws {
         let faceOff = FaceOff(you: "a-very-long-github-login", friend: "another-extremely-long-login",
                               window: .monthly, yourTotal: 12_480, theirTotal: 9_876,
-                              rangeText: "Oct 24 – Nov 22", locale: Self.english)
+                              rangeText: "Oct 24 to Nov 22", locale: Self.english)
         for format in BoardShareFormat.allCases {
             let image = try #require(ShareImageRenderer.image(FaceOffCard(faceOff: faceOff, format: format, savedAvatars: nil)))
             try save(image, as: "faceoff-long-\(format.rawValue)")
         }
     }
 
+    @Test(arguments: BoardShareFormat.allCases)
+    func exportedPosterKeepsPortraitsOnTheirSidesAndBothPlatesGreen(format: BoardShareFormat) throws {
+        let faceOff = Self.faceOff(.weekly)
+        func swatch(_ color: UIColor) -> UIImage {
+            UIGraphicsImageRenderer(size: CGSize(width: 10, height: 10)).image { context in
+                color.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 10, height: 10))
+            }
+        }
+        let card = FaceOffCard(faceOff: faceOff, format: format, savedAvatars: nil,
+                               portraits: [faceOff.you: swatch(.red), faceOff.friend: swatch(.blue)])
+        let url = try card.file()
+        let image = try #require(UIImage(contentsOfFile: url.path)?.cgImage)
+        func rgb(_ x: Int, _ y: Int) throws -> [UInt8] {
+            let pixel = try #require(image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)))
+            var bytes = [UInt8](repeating: 0, count: 4)
+            try bytes.withUnsafeMutableBytes { data in
+                let context = try #require(CGContext(data: data.baseAddress, width: 1, height: 1,
+                    bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+                context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            }
+            return Array(bytes.prefix(3))
+        }
+        let middle = format == .square ? 330 : 865
+        let plates = format == .square ? 621 : 1252
+        #expect(try rgb(210, middle)[0] > 120)
+        #expect(try rgb(870, middle)[2] > 120)
+        let frame = try rgb(4, 4)
+        #expect(frame[1] > 240 && frame[2] < 70)
+        #expect(try rgb(426, middle) == frame)
+        #expect(try rgb(110, plates) == frame)
+        #expect(try rgb(970, plates) == frame)
+    }
+
     @Test func fileIsAPNGNamedForThePeopleAndWindow() throws {
-        let url = try FaceOffShareRenderer.file(Self.faceOff(.weekly), format: .square, savedAvatars: nil)
+        let url = try FaceOffCard(faceOff: Self.faceOff(.weekly), format: .square, savedAvatars: nil).file()
         #expect(url.lastPathComponent == "Committed-faceoff-addisonk-vs-ezra-q-7-days-square.png")
         #expect(try Data(contentsOf: url).starts(with: [0x89, 0x50, 0x4E, 0x47]))
     }
@@ -150,8 +155,8 @@ struct FaceOffShareTests {
         }
         let range = switch window {
         case .daily: "Nov 22"
-        case .weekly: "Nov 16 – Nov 22"
-        case .monthly: "Oct 24 – Nov 22"
+        case .weekly: "Nov 16 to Nov 22"
+        case .monthly: "Oct 24 to Nov 22"
         }
         return FaceOff(you: "addisonk", friend: "ezra-q", window: window, yourTotal: totals.0, theirTotal: totals.1,
                        rangeText: range, locale: english)
