@@ -1,3 +1,4 @@
+import Sparkle
 import XCTest
 @testable import CommitStandings
 
@@ -7,6 +8,53 @@ final class AppUpdaterTests: XCTestCase {
     /// exercise the observable lifecycle state, not the real update session.
     private func makeUpdater() -> AppUpdater {
         AppUpdater(startingUpdater: false)
+    }
+
+    private func stage(_ version: String, build: String, on updater: AppUpdater) throws {
+        let item = try XCTUnwrap(SUAppcastItem(dictionary: [
+            "sparkle:version": build,
+            "sparkle:shortVersionString": version,
+            "enclosure": ["url": "https://example.com/Committed.zip"]
+        ]))
+        let delegate: SPUUpdaterDelegate = updater.updaterDelegate
+        let postponesChecks = try XCTUnwrap(delegate.updater?(
+            updater.updaterController.updater,
+            willInstallUpdateOnQuit: item,
+            immediateInstallationBlock: { XCTFail("Staging must not trigger an immediate install") }
+        ))
+        XCTAssertFalse(postponesChecks)
+    }
+
+    func testStagedUpdateShowsDisplayVersionAndBanner() throws {
+        let updater = makeUpdater()
+        try stage("0.1.8", build: "108", on: updater)
+
+        XCTAssertTrue(updater.updateAvailable)
+        XCTAssertEqual(updater.latestVersion, "0.1.8")
+        XCTAssertTrue(UpdatePromptState.shouldShowBanner(
+            updateAvailable: updater.updateAvailable, latestVersion: updater.latestVersion, dismissedVersion: nil
+        ))
+    }
+
+    func testNewerStagedUpdateShowsBannerAfterDismissal() throws {
+        let updater = makeUpdater()
+        try stage("0.1.8", build: "108", on: updater)
+        let dismissed = try XCTUnwrap(updater.latestVersion)
+        try stage("0.1.9", build: "109", on: updater)
+
+        XCTAssertEqual(updater.latestVersion, "0.1.9")
+        XCTAssertTrue(UpdatePromptState.shouldShowBanner(
+            updateAvailable: updater.updateAvailable, latestVersion: updater.latestVersion, dismissedVersion: dismissed
+        ))
+    }
+
+    func testFinishingUpdateSessionClearsStagedUpdate() throws {
+        let updater = makeUpdater()
+        try stage("0.1.8", build: "108", on: updater)
+        updater.driverDelegate.standardUserDriverWillFinishUpdateSession()
+
+        XCTAssertFalse(updater.updateAvailable)
+        XCTAssertNil(updater.latestVersion)
     }
 
     func testAutomaticUpdatePreferenceUsesSparkleAndPersists() throws {

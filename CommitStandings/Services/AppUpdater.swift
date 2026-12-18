@@ -6,8 +6,7 @@ import Sparkle
 @MainActor
 @Observable
 final class AppUpdater {
-    /// True while Sparkle has a scheduled (non-user-initiated) update waiting that we chose to
-    /// surface ourselves instead of letting the standard driver pop an unfocused alert.
+    /// True for a scheduled reminder or a background download staged for installation on quit.
     private(set) var updateAvailable = false
     /// Display version of the waiting update (e.g. "0.1.8"), for the banner and menu labels.
     private(set) var latestVersion: String?
@@ -16,16 +15,18 @@ final class AppUpdater {
     private(set) var canCheckForUpdates = false
 
     @ObservationIgnored private var settingObservers: [NSKeyValueObservation] = []
-    @ObservationIgnored private let updaterController: SPUStandardUpdaterController
-    // Retained because SPUStandardUpdaterController holds the user-driver delegate weakly.
-    @ObservationIgnored private let driverDelegate = GentleReminderDelegate()
+    @ObservationIgnored let updaterController: SPUStandardUpdaterController
+    // Sparkle holds both delegates weakly.
+    @ObservationIgnored let updaterDelegate = StagedUpdateDelegate()
+    @ObservationIgnored let driverDelegate = GentleReminderDelegate()
 
     init(startingUpdater: Bool = !AppUpdater.isRunningTests) {
         updaterController = SPUStandardUpdaterController(
             startingUpdater: startingUpdater,
-            updaterDelegate: nil,
+            updaterDelegate: updaterDelegate,
             userDriverDelegate: driverDelegate
         )
+        updaterDelegate.updater = self
         driverDelegate.updater = self
         // Sparkle owns these preferences. Bridge its KVO changes into Observation
         // so both our checkbox and manual-check button stay in sync with its UI.
@@ -69,9 +70,8 @@ final class AppUpdater {
         activateAndShowUpdates()
     }
 
-    /// User tapped the in-app "Update" affordance for a gently-surfaced update. Same call as
-    /// the manual check: when a scheduled update is already in progress, Sparkle short-circuits
-    /// checkForUpdates to bring that pending alert into focus rather than re-fetching.
+    /// The same manual check brings a pending alert into focus or resumes a staged
+    /// background download at Install and Relaunch without downloading it again.
     func installUpdate() {
         activateAndShowUpdates()
     }
@@ -86,15 +86,30 @@ final class AppUpdater {
     }
 }
 
+@MainActor
+final class StagedUpdateDelegate: NSObject, SPUUpdaterDelegate {
+    fileprivate weak var updater: AppUpdater?
+
+    func updater(
+        _ updater: SPUUpdater,
+        willInstallUpdateOnQuit item: SUAppcastItem,
+        immediateInstallationBlock: @escaping () -> Void
+    ) -> Bool {
+        self.updater?.markUpdateFound(item.displayVersionString)
+        // Keep install-on-quit and let Sparkle continue checking for newer releases.
+        return false
+    }
+}
+
 /// Implements Sparkle's "gentle reminders" so a scheduled update is surfaced via our own
 /// menu-bar dot + popover banner instead of a focus-stealing alert. NSObject-based because
 /// SPUStandardUserDriverDelegate is an Objective-C protocol. Sparkle's standard user driver
 /// invokes these on the main thread, so we use `MainActor.assumeIsolated` to touch the
 /// @MainActor @Observable AppUpdater state without sending the delegate across an actor.
-private final class GentleReminderDelegate: NSObject, SPUStandardUserDriverDelegate {
+final class GentleReminderDelegate: NSObject, SPUStandardUserDriverDelegate {
     // AppUpdater is @MainActor-isolated (hence Sendable), so capturing this weak reference into
     // the main-actor hops below is safe — we never send the non-Sendable delegate itself.
-    weak var updater: AppUpdater?
+    fileprivate weak var updater: AppUpdater?
 
     var supportsGentleScheduledUpdateReminders: Bool { true }
 
