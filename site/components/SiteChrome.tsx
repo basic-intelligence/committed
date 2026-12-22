@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { Glyph } from "@/components/Glyph";
 import { AnalyticsLink } from "@/components/AnalyticsLink";
 import { DownloadOptions } from "@/components/DownloadOptions";
-import { RELEASES_URL, SOURCE_URL } from "@/lib/board";
+import { SOURCE_URL } from "@/lib/board";
+import { RELEASES_URL } from "@/lib/releases";
 
 /** The header every page shares: the wordmark home, release notes, and the source link. */
 export function SiteHeader() {

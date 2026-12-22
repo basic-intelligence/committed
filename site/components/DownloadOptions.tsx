@@ -2,7 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import { AnalyticsLink } from "@/components/AnalyticsLink";
-import { DOWNLOAD_URL, IPHONE_DOWNLOAD_URL, WINDOWS_DOWNLOAD_URL } from "@/lib/board";
+import { useDesktopVersion } from "@/components/DesktopVersion";
+import { DOWNLOAD_URL, IPHONE_DOWNLOAD_URL, WINDOWS_DOWNLOAD_URL } from "@/lib/releases";
 import { detectDownloadPlatform, downloadTargets, type DownloadPlatform } from "@/lib/download-platform";
 import { WINDOWS_DOWNLOAD_AVAILABLE } from "@/lib/site";
 
@@ -33,6 +34,8 @@ export function DownloadOptions({ placement }: { placement: "hero" | "closing" |
   // for the lifetime of this page, so there is no browser event to subscribe to.
   const platform = useSyncExternalStore(subscribe, clientPlatform, serverPlatform);
   const platforms = downloadTargets(platform);
+  const version = useDesktopVersion();
+  const desktop = platforms.filter((target) => target === "Mac" || (target === "Windows" && WINDOWS_DOWNLOAD_AVAILABLE));
   const compact = placement === "footer";
   const hasWindowsOption = platforms.includes("Windows");
   const buttonWidth = hasWindowsOption ? "w-60" : "w-[10.5rem] sm:w-56";
@@ -63,11 +66,20 @@ export function DownloadOptions({ placement }: { placement: "hero" | "closing" |
             >
               {!compact && primary && target !== "iPhone" && <DownloadIcon />}
               {DOWNLOADS[target].label}
+              {compact && target !== "iPhone" && version && <span className="whitespace-nowrap"> {version}</span>}
             </AnalyticsLink>
           );
         })}
       </div>
-      {!compact && <span className="text-sm text-muted">{[...(placement === "closing" ? ["Free"] : []), ...requirements].join(" · ")}</span>}
+      {!compact && (
+        <span className="text-sm text-balance text-muted">
+          {placement === "closing" && "Free · "}
+          {version && desktop.length > 0 && (
+            <span className="whitespace-nowrap text-soft">{desktop.length === 1 ? desktop[0] : "Desktop"} {version} · </span>
+          )}
+          {requirements.join(" · ")}
+        </span>
+      )}
       {showWindowsNote && <p className="max-w-md text-sm leading-relaxed text-muted">The Windows installer is unsigned. If SmartScreen appears, choose <strong>More info → Run anyway</strong>.</p>}
     </>
   );
