@@ -12,7 +12,7 @@ npm run dev        # http://localhost:3000
 npm run build      # production build → site/.next/
 npm start          # serve that build (next start), http://localhost:3000
 npm run typecheck
-npm test           # unit tests: download platform, challenge page view model, sitemap
+npm test           # unit tests: download platform, release lookup, challenge page view model, sitemap
 ```
 
 ## What's here
@@ -26,7 +26,8 @@ npm test           # unit tests: download platform, challenge page view model, s
 | `components/Faq.tsx` | The FAQ as native disclosure rows |
 | `components/MacUI.tsx` | Shared native popover, menu-bar rank pill, and glass notification banners |
 | `components/useLoop.tsx` | One shared clock so every demo tells the same story; reduced-motion users get the final frame |
-| `lib/board.ts` | Demo data: people, per-frame counts, the app's real notification copy, download links |
+| `lib/board.ts` | Demo data: people, per-frame counts, the app's real notification copy |
+| `lib/releases.ts`, `app/api/desktop-version/route.ts` | Permanent download links and the current desktop release tag |
 | `lib/contributions.ts` | Seeded, decorative contribution data for the hero's square burst |
 | `lib/site.ts` | Page title, description and FAQ copy, shared by the metadata, the page and the JSON-LD |
 | `lib/glyph.ts` | The GitHub-cat trophy mark (from `MenuBarIcon.pdf`) as an SVG path |
@@ -40,8 +41,12 @@ npm test           # unit tests: download platform, challenge page view model, s
 | `public/_headers` | Cloudflare MIME types for generated extensionless images |
 | `vercel.json` | Vercel MIME types for generated extensionless images |
 
-The download button points at the permanent `…/releases/latest/download/Committed.dmg` link,
-so it never needs updating per release (see the release rules in `../AGENTS.md`).
+Mac and Windows share one GitHub Release. The Mac button points at the permanent
+`…/releases/latest/download/Committed.dmg` link (see the release rules in `../AGENTS.md`).
+On page load and when the tab becomes visible again, the site requests `/api/desktop-version`.
+The server reads the tag from GitHub’s `releases/latest` redirect with a HEAD request.
+The CDN can cache a successful lookup for 60 seconds. New releases need no site deploy.
+If the lookup fails or JavaScript is disabled, the links still work without version labels.
 
 The Windows download uses the permanent `…/releases/latest/download/Committed-Setup.exe`
 link. It stays as **Windows download coming soon** until the public build flag

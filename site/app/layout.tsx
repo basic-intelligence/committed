@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Inter_Tight } from "next/font/google";
 import Script from "next/script";
+import { DesktopVersionProvider } from "@/components/DesktopVersion";
 import "./globals.css";
 import { DESCRIPTION as description, SITE_URL, TITLE as title } from "@/lib/site";
 
@@ -23,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${interTight.variable} ${inter.variable}`}>
       <body>
-        {children}
+        <DesktopVersionProvider>{children}</DesktopVersionProvider>
         <Script
           src="https://static.cloudflareinsights.com/beacon.min.js"
           data-cf-beacon='{"token":"8d8809e377f74a04a7defb12df6ce9e9"}'

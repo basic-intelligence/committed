@@ -5,7 +5,8 @@ import { FeatureGrid } from "@/components/FeatureGrid";
 import { SquareField } from "@/components/SquareField";
 import { Faq } from "@/components/Faq";
 import { DownloadOptions } from "@/components/DownloadOptions";
-import { DOWNLOAD_URL, IPHONE_DOWNLOAD_URL, SOURCE_URL, WINDOWS_DOWNLOAD_URL } from "@/lib/board";
+import { SOURCE_URL } from "@/lib/board";
+import { DOWNLOAD_URL, IPHONE_DOWNLOAD_URL, WINDOWS_DOWNLOAD_URL } from "@/lib/releases";
 import { DESCRIPTION, FAQ, SITE_URL, WINDOWS_DOWNLOAD_AVAILABLE } from "@/lib/site";
 
 // What search engines and AI answer engines read: the app itself, and the FAQ shown on the page.
