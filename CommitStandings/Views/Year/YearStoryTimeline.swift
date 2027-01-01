@@ -100,6 +100,74 @@ struct YearStoryTimeline: Equatable, Sendable {
     }
 }
 
+/// Squares arriving one at a time. The first few can be counted, each comes sooner after the last,
+/// and the final ones ease off as they land. However many there are, the second follows the first
+/// after about a sixteenth of the run.
+struct YearRamp: Equatable, Sendable {
+    let count: Int
+    /// When the first square arrives, and the last.
+    let start: Double
+    let end: Double
+
+    /// How long one square takes to land.
+    static let landing = 0.2
+    /// How far along the speeding up stops and the easing off begins.
+    private static let turn = 0.85
+
+    /// The speeding up is exponential, steeper the more squares there are to fit in, and the easing
+    /// off is a parabola that meets it at the same speed.
+    private let steepness: Double
+    private let rise: Double
+    private let fall: Double
+
+    init(count: Int, start: Double, end: Double) {
+        self.count = count
+        self.start = start
+        self.end = end
+        let left = 1 - Self.turn
+        steepness = max(0.5, 1.5 * log(Double(max(count, 1)) / 10))
+        let top = exp(steepness * Self.turn)
+        rise = 1 / (top - 1 + steepness * top * left / 2)
+        fall = rise * steepness * top / (2 * left)
+    }
+
+    /// When square `index`, counting from 0, arrives.
+    func arrival(_ index: Int) -> Double {
+        guard count > 1 else { return start }
+        let share = min(max(Double(index) / Double(count - 1), 0), 1)
+        let reached = rise * (exp(steepness * Self.turn) - 1)
+        let p = share <= reached ? log(1 + share / rise) / steepness : 1 - sqrt((1 - share) / fall)
+        return start + (end - start) * p
+    }
+
+    /// How far square `index` has landed, 0 to 1.
+    func landed(_ index: Int, at time: Double) -> Double {
+        let arrival = arrival(index)
+        return Ease.part(time, arrival, arrival + Self.landing)
+    }
+
+    /// A flash as square `index` lands, 1 to 0. It's for the squares you can count: the faster they
+    /// come, the fainter it gets.
+    func flash(_ index: Int, at time: Double) -> Double {
+        let arrival = arrival(index)
+        guard time >= arrival, time < arrival + 0.45 else { return 0 }
+        let gap = index > 0 ? arrival - self.arrival(index - 1) : 1
+        return (1 - Ease.part(time, arrival + 0.06, arrival + 0.45)) * min(1, gap / 0.04)
+    }
+
+    /// How far through the squares the ramp is, 0 to 1: the last one to arrive, and the way to the next.
+    func progress(at time: Double) -> Double {
+        let p = Ease.part(time, start, end)
+        return p <= Self.turn ? rise * (exp(steepness * p) - 1) : 1 - fall * (1 - p) * (1 - p)
+    }
+
+    /// How many squares have arrived.
+    func arrived(at time: Double) -> Int {
+        guard time >= start, count > 0 else { return 0 }
+        return min(count, Int(progress(at: time) * Double(count - 1) + 1e-6) + 1)
+    }
+}
+
 /// Easing for the story's clock: each takes how far along it is, 0 to 1.
 enum Ease {
     /// How far `time` is from `start` to `end`, clamped.

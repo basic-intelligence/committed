@@ -9,6 +9,12 @@ User-facing changes by platform and version. See the [desktop releases](https://
 - Your 2026: play your year on GitHub as a short story, with drums and sound effects. It counts up your total contributions, finds your longest streak, writes your release notes, and gives you a trophy for what stood out in your year. Look for the card at the top of your Board in January, or open it from your own profile any time.
 - Share your year, your trophy or your release notes as a story image, or copy the notes for your README.
 
+## Desktop 0.1.58
+
+### Improvements
+
+- On Mac, the squares in Your 2026 now land one at a time. They start slowly enough to count, then pick up speed, and your total, streak and trophy numbers count up with them.
+
 ## Desktop 0.1.57
 
 ### Improvements
