@@ -99,13 +99,15 @@ struct YearInReviewStoreTests {
         #expect(years.review?.total == 730)
     }
 
-    /// The first builds saved the whole board's years. Updating keeps yours, and the dismissed card.
-    @Test func everyoneElsesSavedYearIsRemoved() async {
-        clock.now = Self.date("2027-01-05T09:00:00Z")
+    /// The first builds saved the whole board's years. Updating keeps yours, and the dismissed card,
+    /// whichever month it happens in.
+    @Test(arguments: ["2027-01-05T09:00:00Z", "2027-06-05T09:00:00Z"])
+    func everyoneElsesSavedYearIsRemoved(on day: String) async {
+        clock.now = Self.date(day)
         let everyone = ["me", "ana", "ben"].map { ($0, YearArchive.Person(days: Array(repeating: 1, count: 365), fetchedAt: clock.now)) }
         saved.save(YearArchive(year: 2026, people: Dictionary(uniqueKeysWithValues: everyone), dismissedBy: "me"))
         let years = launch()
-        await years.load()
+        await years.prepare()
         #expect(await client.requests.isEmpty)
         #expect(saved.load()?.people.keys.sorted() == ["me"])
         #expect(saved.load()?.dismissedBy == "me")

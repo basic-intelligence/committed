@@ -43,7 +43,7 @@ struct YearArchive: Codable, Equatable, Sendable {
     }
 
     var year: Int
-    /// Only yours. The first builds saved everyone's on the board, which `load()` removes.
+    /// Only yours. The first builds saved everyone's on the board, which the store removes.
     var people: [String: Person] = [:]
     /// Whose card was dismissed from the Board.
     var dismissedBy: String?
@@ -185,6 +185,7 @@ final class YearInReviewStore {
     /// The Board calls this after each refresh: in January the year loads ahead, so the card opens
     /// at once. Nothing is fetched twice once the year has settled.
     func prepare() async {
+        forgetEveryoneElse()
         guard isCardSeason else { return }
         await load()
     }
@@ -193,8 +194,8 @@ final class YearInReviewStore {
     func load() async {
         guard !isLoading, let year, let me = store.selfCompetitor?.username else { return }
         let started = generation
+        forgetEveryoneElse()
         if archive?.year != year { archive = YearArchive(year: year) }
-        forgetEveryone(but: me)
         guard isStale(me) else { return }
         isLoading = true
         defer { if generation == started { isLoading = false } }
@@ -209,9 +210,12 @@ final class YearInReviewStore {
         }
     }
 
-    private func forgetEveryone(but login: String) {
-        guard var mine = archive, mine.people.keys.contains(where: { $0 != login }) else { return }
-        mine.people = mine.people.filter { $0.key == login }
+    /// The first builds saved everyone's year on the board. Those counts go at the first refresh, in
+    /// any month.
+    private func forgetEveryoneElse() {
+        guard let me = store.selfCompetitor?.username, var mine = archive,
+              mine.people.keys.contains(where: { $0 != me }) else { return }
+        mine.people = mine.people.filter { $0.key == me }
         archive = mine
         persistence.save(mine)
     }
