@@ -174,10 +174,10 @@ with "iPhone app not in this checkout" where it is absent.
 **At most one automated-test simulator exists across Committed worktrees**, created
 only by `ios_check.py ios`. A busy slot or incomplete cleanup means wait or report the
 blocker. For interactive review, reuse the persistent iPhone Duo
-(`94D56458-B90B-484A-BA5E-16748D2CBEE5`, iOS 27.1) by exact UDID inside
+(`A73BADC1-BD01-4EB0-9036-95881A854F38`, iOS 27.2) by exact UDID inside
 `apple-session run --app "Committed" --worktree "$PWD" -- /bin/zsh -f`; every branch
-shares it. The iPhone 18 Pro Max (`CAE5A835-4734-4944-8CF5-4BCB043FE467`) is on
-iOS 27.0 and cannot run the iPhone app until a 27.1 runtime supports it.
+shares it. The iPhone 18 Pro Max (`71264D5F-F920-4561-8A97-EC7E8CE54627`, iOS 27.2) is
+the conventional iPhone layout.
 See [native checks](docs/IOS_CHECKS.md).
 
 `git push` to the GitHub remote needs the repo-local `http.version HTTP/1.1` + large

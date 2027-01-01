@@ -38,9 +38,9 @@ python3 scripts/ios_check.py ios --only-testing CommitStandingsiOSTests/BoardArr
 (spec #39). In a checkout without it the command exits 2 with "iPhone app not in this
 checkout" before joining the queue or creating a simulator.
 
-With the scheme present it requires the iOS 27.1 Simulator runtime, prints the Xcode
+With the scheme present it requires an iPhone Duo Simulator runtime (iOS 27.1 or later), prints the Xcode
 and runtime versions, leases the single disposable test-device slot, creates one
-`CommittedAgent-<token>` iPhone Duo / iOS 27.1 simulator, compiles the app and its
+`CommittedAgent-<token>` iPhone Duo simulator, compiles the app and its
 tests once (`build-for-testing`), and runs `CommitStandingsiOSTests` (or the
 `--only-testing` selection). It keeps logs, `device.json`, `tests.xcresult`,
 `summary.json` and exported attachments under `build/check-ios-<timestamp>/`, then
