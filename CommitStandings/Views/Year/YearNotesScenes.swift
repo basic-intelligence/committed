@@ -83,7 +83,7 @@ struct YearQuietDayScene: View {
     }
 }
 
-/// The year as release notes: "ari-linden v2026", then New, Uptime, Improved, Fixed, Known. Also
+/// The year as release notes: "ari-linden v2026", then New, Uptime, Improved, Changed, Known. Also
 /// the Notes share image, with `time` left out.
 struct YearNotesPage: View {
     let review: YearInReview
@@ -145,7 +145,7 @@ struct YearNotesPage: View {
     }
 }
 
-/// The release notes in the story; before the awards, its trophy grows until the screen is lime.
+/// The release notes in the story; before your trophy, the small one grows until the screen is lime.
 struct YearNotesScene: View {
     let review: YearInReview
     let stage: YearStage

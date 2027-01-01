@@ -15,9 +15,8 @@ struct YearStoryTimeline: Equatable, Sendable {
         case notes
         /// "And the trophy goes to…"
         case trophy
+        /// You, and what you won it for.
         case award
-        case race
-        case cabinet
     }
 
     struct Entry: Equatable, Sendable {
@@ -34,7 +33,7 @@ struct YearStoryTimeline: Equatable, Sendable {
     /// Each chapter's length in seconds, in order. The soundtrack is scored to exactly these.
     static let lengths: [(chapter: Chapter, seconds: Double)] = [
         (.days, 8), (.total, 4), (.streak, 6), (.quietDay, 4), (.notes, 6),
-        (.trophy, 2), (.award, 8), (.race, 6), (.cabinet, 6),
+        (.trophy, 2), (.award, 8),
     ]
 
     /// Where the share screen starts in the soundtrack: the last hit, and its tail.
@@ -58,9 +57,7 @@ struct YearStoryTimeline: Equatable, Sendable {
         var chapters: Set<Chapter> = [.days, .total, .notes]
         if review.streak != nil { chapters.insert(.streak) }
         if review.quietDay != nil { chapters.insert(.quietDay) }
-        if review.featuredAward != nil, review.race != nil {
-            chapters.formUnion([.trophy, .award, .race, .cabinet])
-        }
+        if review.award != nil { chapters.formUnion([.trophy, .award]) }
         self.init(chapters: chapters)
     }
 

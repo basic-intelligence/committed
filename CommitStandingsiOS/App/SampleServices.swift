@@ -91,9 +91,9 @@ enum SampleServices {
             self.recordDay = recordDay
         }
 
-        /// The year in review's year. Extra people and the one who never loads have none.
+        /// The year in review's year: only your own is ever asked for.
         func days(in year: Int, for username: String) async -> Result<[Int], ContributionsError> {
-            SampleYear.days(in: year, for: username).map { .success($0) } ?? .failure(.userNotFound)
+            username == SampleServices.owner ? .success(SampleYear.days(in: year)) : .failure(.userNotFound)
         }
 
         func standingCounts(for username: String, window: ContributionWindow, asOf reference: Date)

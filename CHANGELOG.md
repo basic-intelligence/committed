@@ -6,8 +6,14 @@ User-facing changes by platform and version. See the [desktop releases](https://
 
 ### New features
 
-- Your 2026: play your year on GitHub as a one-minute story with its own drum soundtrack. It counts up your total contributions, finds your longest streak, writes your release notes, and hands out six awards across your board. Look for the card at the top of your Board in January, or open it from your own profile any time.
-- Share your year, everyone's awards or your release notes as a story image, copy the notes for your README, or send a friend the trophy they won.
+- Your 2026: play your year on GitHub as a short story, with drums and sound effects. It counts up your total contributions, finds your longest streak, writes your release notes, and gives you a trophy for what stood out in your year. Look for the card at the top of your Board in January, or open it from your own profile any time.
+- Share your year, your trophy or your release notes as a story image, or copy the notes for your README.
+
+## Desktop 0.1.57
+
+### Improvements
+
+- On Mac, Your 2026 is now all about you. It's shorter, and it ends with a trophy for what stood out in your own year, like a strong finish or a steady pace. Share your trophy as an image from the last screen. The race and the awards for everyone on your board are gone.
 
 ## Desktop 0.1.56
 

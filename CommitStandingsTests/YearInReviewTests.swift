@@ -2,11 +2,9 @@ import Foundation
 import Testing
 @testable import CommitStandings
 
-/// The year in review's rules: what counts, who wins, and what it says. Everything here is worked
-/// out from day counts alone.
+/// The year in review's rules: what counts, what your trophy is for, and what it says. Everything here
+/// is worked out from your own day counts alone.
 struct YearInReviewTests {
-    private typealias Person = YearInReview.Person
-
     /// A 2026 of zeros with these days set ("10-14": 52).
     private func days(_ counts: [String: Int], year: Int = 2026) -> [Int] {
         let calendar = CalendarYear(year)
@@ -17,10 +15,8 @@ struct YearInReviewTests {
         (0..<CalendarYear(year).dayCount).map { include($0) ? count : 0 }
     }
 
-    private func review(_ you: [Int], _ others: [String: [Int]] = [:], year: Int = 2026, everyoneLoaded: Bool = true) -> YearInReview {
-        YearInReview(year: year, you: Person(login: "me", days: you),
-                     others: others.sorted { $0.key < $1.key }.map { Person(login: $0.key, days: $0.value) },
-                     everyoneLoaded: everyoneLoaded)
+    private func review(_ days: [Int], year: Int = 2026) -> YearInReview {
+        YearInReview(year: year, login: "me", days: days)
     }
 
     // MARK: The calendar
@@ -45,10 +41,10 @@ struct YearInReviewTests {
     // MARK: Your year
 
     @Test func aYearOfNothingHasNothingToSay() {
-        let review = review(every(0), ["ana": every(1)])
+        let review = review(every(0))
         #expect(review.total == 0)
         #expect(review.streak == nil && review.bestDay == nil && review.bestMonth == nil && review.quietDay == nil)
-        #expect(review.race == nil && review.awards.isEmpty && review.featuredAward == nil)
+        #expect(review.award == nil)
         #expect(Set(review.levels) == [0])
     }
 
@@ -99,84 +95,52 @@ struct YearInReviewTests {
         #expect(review(every(1) { $0 < 20 }).quietDay == nil)
     }
 
-    // MARK: Against the board
+    // MARK: Your trophy
 
-    @Test func nothingIsComparedUntilEveryoneHasAnswered() {
-        let review = review(every(2), ["ana": every(1)], everyoneLoaded: false)
-        #expect(review.total == 730)
-        #expect(review.race == nil && review.awards.isEmpty && review.fixed == nil)
-        #expect(!review.notes.contains { $0.label == "Fixed" })
+    private func line(_ review: YearInReview) -> String? {
+        review.award.map { award in
+            let line = review.headline(award)
+            return "\(award.kind.title): \(line.number)\(line.rest) \(review.detail(award))"
+        }
     }
 
-    @Test func theRaceIsWithWhoeverIsNearest() {
-        let won = review(every(3), ["ana": every(2), "ben": every(1)])
-        #expect(won.race?.rival == "ana")
-        #expect(won.raceHeadline == ["You won", "by 365."])
-        #expect(won.raceGap == nil)
-        #expect(won.raceStory == "You led all year.")
-
-        let third = review(every(1), ["ana": every(2), "ben": every(3), "cy": every(0)])
-        #expect(third.race?.rival == "ana")
-        #expect(third.raceHeadline == ["You came", "3rd of 4."])
-        #expect(third.raceGap == "365 behind ana.")
-    }
-
-    @Test func aTieCountsForYou() {
-        let review = review(every(1), ["ana": every(1)])
-        #expect(review.raceHeadline == ["You tied", "for first."])
-        #expect(review.awards.first?.isYou == true)
-    }
-
-    @Test func passingSomeoneIsDatedAndFixed() {
-        // Ana leads from January 1; you pass her on December 28.
-        var you = every(1)
-        you[CalendarYear(2026).monthStarts[11] + 27] = 400
-        let review = review(you, ["ana": every(2)])
-        #expect(review.raceStory == "You took the lead on December 28.")
-        #expect(review.fixed == .init(login: "ana", day: 361))
-        #expect(review.notes.contains { $0.title == "ana being ahead" && $0.detail == "Resolved December 28" })
-    }
-
-    @Test(arguments: [(1, "1st"), (2, "2nd"), (3, "3rd"), (4, "4th"), (11, "11th"), (12, "12th"), (13, "13th"),
-                      (21, "21st"), (102, "102nd"), (111, "111th")])
-    func ordinals(number: Int, text: String) {
-        #expect(YearInReview.ordinal(number) == text)
-    }
-
-    // MARK: Awards
-
-    @Test func eachAwardGoesToWhoeverEarnedIt() throws {
+    /// Weekdays and weekends of 2026 at these counts, doubled or not from July.
+    private func year(weekday: Int, weekend: Int, fromJuly factor: Int = 1) -> [Int] {
         let calendar = CalendarYear(2026)
-        let review = review(every(10) { $0 % 2 == 0 }, [
-            "ana": every(1),
-            "ben": every(5) { calendar.weekday(of: $0) >= 5 },
-            "cy": days(["03-03": 96, "09-09": 97]),
-        ])
-        let winners = Dictionary(uniqueKeysWithValues: review.awards.map { ($0.kind, $0) })
-        #expect(winners[.mostContributions]?.isYou == true)
-        #expect(winners[.longestStreak]?.winner == "ana")
-        #expect(winners[.biggestDay]?.winner == "cy")
-        #expect(winners[.weekendShipper]?.winner == "ben")
-        #expect(winners[.steadiestPace]?.winner == "ana")
-        let biggest = try #require(winners[.biggestDay])
-        #expect(review.caption(biggest) == "97 on Sep 9")
-        let weekends = try #require(winners[.weekendShipper])
-        #expect(review.caption(weekends) == "100% Sat + Sun")
-        // The story reveals someone else's, the longest streak first.
-        #expect(review.featuredAward?.kind == .longestStreak)
-        #expect(review.cabinetHeadline == ["You took", "one home."])
+        return (0..<365).map { day in
+            (calendar.weekday(of: day) >= 5 ? weekend : weekday) * (day >= calendar.monthStarts[6] ? factor : 1)
+        }
+    }
+
+    @Test func theTrophyIsForWhatStoodOutInYourYear() {
+        #expect(line(review(year(weekday: 4, weekend: 5))) == "Weekend shipper: 33% on weekends. Saturdays and Sundays")
+        #expect(line(review(year(weekday: 4, weekend: 1, fromJuly: 2)))
+            == "Strong finish: +104% from July. Compared with January to June")
+        #expect(line(review(every(1))) == "Steady pace: 365 active days. January 1 to December 31")
+        #expect(line(review(days(["03-03": 96, "09-09": 97]))) == "Big day: 97 in one day. September 9")
+    }
+
+    /// The same amount every day is 29% on weekends, which isn't a weekend shipper.
+    @Test func anEvenWeekIsntAWeekendShipper() {
+        #expect(review(every(10)).award?.kind == .steadyPace)
+        #expect(review(year(weekday: 10, weekend: 11)).award?.kind == .weekendShipper)
+    }
+
+    /// Weekends come first, then the finish, then the days.
+    @Test func aYearThatReachesSeveralWinsTheFirst() {
+        #expect(review(year(weekday: 2, weekend: 9, fromJuly: 3)).award?.kind == .weekendShipper)
+        #expect(review(year(weekday: 2, weekend: 2, fromJuly: 3)).award?.kind == .strongFinish)
     }
 
     @Test func aFewContributionsCantWinOnAPercentage() {
-        let review = review(every(1), ["ana": days(["01-03": 5])])
-        #expect(review.awards.first { $0.kind == .weekendShipper }?.winner == "me")
+        // All on a Saturday, and all from July.
+        #expect(review(days(["01-03": 5])).award?.kind == .bigDay)
+        #expect(review(days(["02-02": 1, "08-03": 99, "08-04": 90])).award?.kind == .bigDay)
     }
 
-    @Test func takingEveryAwardShowsYours() {
-        let review = review(every(5).enumerated().map { $0.offset > 181 ? 9 : $0.element }, ["ana": days(["01-01": 1])])
-        #expect(review.awards.allSatisfy { $0.isYou })
-        #expect(review.cabinetHeadline == ["You took", "every one."])
-        #expect(review.featuredAward?.isYou == true)
+    @Test func fourDaysInFiveIsSteady() {
+        #expect(review(every(1) { $0 < 292 }).award?.kind == .steadyPace)
+        #expect(review(every(1) { $0 < 291 }).award?.kind == .bigDay)
     }
 
     // MARK: The notes

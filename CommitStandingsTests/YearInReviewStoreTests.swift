@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import CommitStandings
 
-/// When the year in review appears, and what it fetches: nothing before New Year, each person once,
-/// and never another account's year.
+/// When the year in review appears, and what it fetches: nothing before New Year, your own year once,
+/// and never anyone else's.
 @MainActor
 struct YearInReviewStoreTests {
     final class Clock: @unchecked Sendable {
@@ -11,7 +11,7 @@ struct YearInReviewStoreTests {
         init(_ now: Date) { self.now = now }
     }
 
-    /// Everyone's year: a count for every day, or a failure. Counts the requests.
+    /// A count for every day of each person's year, or a failure. Keeps the requests.
     actor Years: YearContributionsFetching {
         var answers: [String: Result<Int, ContributionsError>]
         private(set) var requests: [String] = []
@@ -90,14 +90,26 @@ struct YearInReviewStoreTests {
 
     // MARK: Fetching
 
-    @Test func everyoneIsFetchedOnceAndSaved() async {
+    @Test func onlyYourYearIsFetchedAndOnlyOnce() async {
         clock.now = Self.date("2027-01-05T09:00:00Z")
         await launch().load()
         let years = launch()
         await years.load()
-        #expect(await client.requests.sorted() == ["ana", "ben", "me"])
-        #expect(years.isComplete)
-        #expect(years.review?.raceHeadline == ["You came", "2nd of 3."])
+        #expect(await client.requests == ["me"])
+        #expect(years.review?.total == 730)
+    }
+
+    /// The first builds saved the whole board's years. Updating keeps yours, and the dismissed card.
+    @Test func everyoneElsesSavedYearIsRemoved() async {
+        clock.now = Self.date("2027-01-05T09:00:00Z")
+        let everyone = ["me", "ana", "ben"].map { ($0, YearArchive.Person(days: Array(repeating: 1, count: 365), fetchedAt: clock.now)) }
+        saved.save(YearArchive(year: 2026, people: Dictionary(uniqueKeysWithValues: everyone), dismissedBy: "me"))
+        let years = launch()
+        await years.load()
+        #expect(await client.requests.isEmpty)
+        #expect(saved.load()?.people.keys.sorted() == ["me"])
+        #expect(saved.load()?.dismissedBy == "me")
+        #expect(years.review?.total == 365)
     }
 
     @Test func aYearFetchedOnNewYearsDayIsFetchedAgainOnceItHasSettled() async {
@@ -105,93 +117,27 @@ struct YearInReviewStoreTests {
         let years = launch()
         await years.load()
         await years.load()
-        #expect(await client.requests.count == 3)
+        #expect(await client.requests.count == 1)
         await client.set("me", .success(4))
         clock.now = Self.date("2027-01-02T08:00:00Z")
         await years.load()
-        #expect(await client.requests.count == 6)
+        #expect(await client.requests.count == 2)
         #expect(years.review?.total == 1_460)
         await years.load()
-        #expect(await client.requests.count == 6)
+        #expect(await client.requests.count == 2)
     }
 
-    @Test func someoneMissingLeavesOutTheComparisonsUntilTheyAnswer() async {
-        await client.set("ben", .failure(.network("offline")))
+    /// GitHub didn't answer, or sent a page with no calendar on it: it asks twice, then the next time.
+    @Test(arguments: [ContributionsError.parseFailed("No day cells found"), .network("HTTP 502"), .userNotFound])
+    func aYearThatDidntLoadIsAskedForAgain(error: ContributionsError) async {
+        await client.set("me", .failure(error))
         let years = launch()
         await years.load()
-        // Tried twice, then left for the next time.
-        #expect(await client.requests.count { $0 == "ben" } == 2)
-        #expect(!years.isComplete)
+        #expect(await client.requests.count == 2)
+        #expect(years.review == nil && years.card == nil && !years.isLoading)
+        await client.set("me", .success(2))
+        await years.load()
         #expect(years.review?.total == 730)
-        #expect(years.review?.awards.isEmpty == true)
-        await client.set("ben", .success(3))
-        await years.load()
-        #expect(years.review?.race?.rival == "ben")
-    }
-
-    /// GitHub can't load one busy person's page, out of four: the rest are still compared.
-    @Test func oneBrokenPageDoesntHoldUpEveryoneElse() async {
-        board.replaceRoster(owner: "me", members: ["ana", "ben", "cleo"])
-        await client.set("cleo", .failure(.network("HTTP 502")))
-        let years = launch()
-        await years.prepare()
-        #expect(years.isComplete)
-        #expect(years.review?.race?.people == 3)
-        #expect(years.card != nil)
-        // It isn't asked for again on every refresh, or after a relaunch, until an hour has passed.
-        await years.prepare()
-        let later = launch()
-        await later.prepare()
-        #expect(later.review?.race?.people == 3)
-        #expect(await client.requests.count { $0 == "cleo" } == 2)
-        clock.now += 3_700
-        await client.set("cleo", .success(9))
-        await later.prepare()
-        #expect(later.review?.race?.people == 4)
-        #expect(later.review?.race?.rival == "ben")
-        #expect(saved.load()?.leftOut == nil)
-    }
-
-    /// Checking a left-out person again keeps the card on the Board.
-    @Test func theCardStaysDuringARecheck() async {
-        board.replaceRoster(owner: "me", members: ["ana", "ben", "cleo"])
-        let everyone = ["me", "ana", "ben"].map { ($0, YearArchive.Person(days: Array(repeating: 1, count: 365), fetchedAt: clock.now)) }
-        saved.save(YearArchive(year: 2026, people: Dictionary(uniqueKeysWithValues: everyone),
-                               leftOut: ["cleo": clock.now - 7_200]))
-        let gate = Gate()
-        let years = YearInReviewStore(store: board, client: gate, persistence: saved,
-                                      now: { [clock] in clock.now }, timeZone: { .gmt })
-        let loading = Task { await years.prepare() }
-        await gate.waitForRequest()
-        #expect(years.isLoading && years.card != nil)
-        await gate.open()
-        await loading.value
-        #expect(years.review?.race?.people == 4)
-    }
-
-    /// Too many missing is more likely the connection: nobody is compared, and it asks again at once.
-    @Test func severalMissingPeopleArentLeftOut() async {
-        board.replaceRoster(owner: "me", members: ["ana", "ben", "cleo"])
-        for login in ["ben", "cleo"] { await client.set(login, .failure(.network("offline"))) }
-        let years = launch()
-        await years.load()
-        #expect(!years.isComplete && years.review?.awards.isEmpty == true)
-        #expect(saved.load()?.leftOut == nil)
-        for login in ["ben", "cleo"] { await client.set(login, .success(3)) }
-        await years.load()
-        #expect(years.review?.race?.people == 4)
-    }
-
-    /// GitHub answered with a page that has no calendar on it: ask again, and keep what's saved.
-    @Test func anUnreadablePageIsAskedForAgain() async {
-        await client.set("ben", .failure(.parseFailed("No day cells found")))
-        let years = launch()
-        await years.load()
-        #expect(!years.isComplete)
-        #expect(years.review?.awards.isEmpty == true)
-        await client.set("ben", .success(3))
-        await years.load()
-        #expect(years.review?.race?.rival == "ben")
     }
 
     @Test(arguments: [ContributionsError.parseFailed("No day cells found"), .network("HTTP 502"), .userNotFound])
@@ -199,37 +145,27 @@ struct YearInReviewStoreTests {
         clock.now = Self.date("2027-01-01T00:30:00Z")
         let years = launch()
         await years.load()
-        await client.set("ben", .failure(error))
+        await client.set("me", .failure(error))
         clock.now = Self.date("2027-01-02T09:00:00Z")
         await years.load()
-        #expect(years.isComplete)
-        #expect(years.review?.race?.rival == "ben")
-    }
-
-    @Test func tryAgainAsksForYourOwnYear() async {
-        await client.set("me", .failure(.userNotFound))
-        let years = launch()
-        await years.load()
-        #expect(years.review == nil)
-        await client.set("me", .success(2))
-        await years.load()
+        #expect(await client.requests.count == 3)
         #expect(years.review?.total == 730)
     }
 
-    @Test func someoneWithoutACalendarIsntInTheYear() async {
-        await client.set("ben", .failure(.userNotFound))
-        let years = launch()
-        await years.load()
-        #expect(years.isComplete)
-        #expect(years.review?.race?.people == 2)
-    }
-
-    @Test func hiddenPeopleArentCompared() async {
-        board.setHidden(true, username: "ben")
-        let years = launch()
-        await years.load()
-        #expect(await client.requests.contains("ben") == false)
-        #expect(years.review?.raceHeadline == ["You won", "by 365."])
+    /// Checking again behind a finished year keeps the card on the Board.
+    @Test func theCardStaysDuringARecheck() async {
+        saved.save(YearArchive(year: 2026, people: [
+            "me": .init(days: Array(repeating: 2, count: 365), fetchedAt: Self.date("2027-01-01T08:00:00Z")),
+        ]))
+        let gate = Gate()
+        let years = YearInReviewStore(store: board, client: gate, persistence: saved,
+                                      now: { [clock] in clock.now }, timeZone: { .gmt })
+        let loading = Task { await years.prepare() }
+        await gate.waitForRequest()
+        #expect(years.isLoading && years.card?.total == 730)
+        await gate.open()
+        await loading.value
+        #expect(years.card?.total == 365)
     }
 
     @Test func disconnectingForgetsTheYear() async {
@@ -271,7 +207,7 @@ struct YearInReviewStoreTests {
         let file = FileYearArchivePersistence(url: url)
         #expect(file.load() == nil)
         let archive = YearArchive(year: 2026, people: [
-            "me": .init(days: [1, 2], fetchedAt: clock.now), "org": .init(days: nil, fetchedAt: clock.now),
+            "me": .init(days: [1, 2], fetchedAt: clock.now),
         ], dismissedBy: "me")
         file.save(archive)
         #expect(file.load() == archive)

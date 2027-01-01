@@ -99,7 +99,7 @@ app_file.write_text(r'''import SwiftUI
                     initialDay: UserDefaults.standard.string(forKey: "CapturePersonDay").flatMap { Int($0) },
                     scrollAnchor: UserDefaults.standard.bool(forKey: "CapturePersonScrolledToEnd") ? .bottom : .top
                 ).frame(width: PersonWindow.defaultWidth, height: 640)
-                // `-ScreenshotYearAt 37` holds the story there; `-ScreenshotYearShare [awards|notes]` shows its images.
+                // `-ScreenshotYearAt 37` holds the story there; `-ScreenshotYearShare [trophy|notes]` shows its images.
                 case "Year": YearInReviewScreen(years: years) {}.frame(width: 430, height: 764)
                 case "Signed-out popover": MenuContentView(shareSnapshot: $shareSnapshot, updater: updater).environment(signedOut)
                 default: MenuContentView(shareSnapshot: $shareSnapshot, updater: updater)
@@ -161,15 +161,12 @@ private struct CaptureCounts: ContributionsFetching {
     }
 }
 
-/// A made-up finished year, in the same proportions as the board's days. `-CaptureYearFailing <login>`
-/// is someone whose page GitHub can't load.
+/// Your made-up finished year, in the same proportions as the board's days.
 private struct CaptureYears: YearContributionsFetching {
     func days(in year: Int, for username: String) async -> Result<[Int], ContributionsError> {
-        if username == UserDefaults.standard.string(forKey: "CaptureYearFailing") { return .failure(.network("HTTP 502")) }
-        let (perDay, rest) = ["octocat": (6, 6), "hubot": (6, 5), "monalisa": (3, 0), "defunkt": (2, 3), "mojombo": (1, 4)][username] ?? (1, 3)
-        return .success((0..<CalendarYear(year).dayCount).map { day in
-            let isOff = rest > 0 && day % 7 >= rest && !(240..<281).contains(day)
-            return isOff ? 0 : perDay * (1 + day * 7 % 5) / 2 + (day == 262 ? 30 : 0)
+        .success((0..<CalendarYear(year).dayCount).map { day in
+            let isOff = day % 7 == 6 && !(240..<281).contains(day)
+            return isOff ? 0 : 3 * (1 + day * 7 % 5) + (day == 262 ? 30 : 0)
         })
     }
 }
