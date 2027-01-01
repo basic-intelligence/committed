@@ -322,7 +322,9 @@ profile for the app and for the Live rank extension in `~/.config/committed/test
 
 If the certificate has its own keychain, unlock it before running the script and lock it again
 after. The script runs the archive and the upload through the Mac's signing helper when it's
-installed (`TESTFLIGHT_SIGNING_SCOPE`), and stops before building when the keychain is locked.
+installed (`TESTFLIGHT_SIGNING_SCOPE`), and stops before building when the keychain is locked. It
+takes its own turns in the `apple-session` queue for both, so don't wrap the script in a session: that
+would hold the queue while App Store Connect processes the build.
 
 ### TestFlight
 

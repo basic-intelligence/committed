@@ -101,12 +101,16 @@ if [[ -n "${TESTFLIGHT_SIGNING:-}" && ! -f "${SIGNING}" ]]; then
   echo "error: no signing settings at ${SIGNING}." >&2
   exit 1
 fi
+# Each signed command takes its own turn in the Mac's native build queue (AGENTS.md → Build & test),
+# so the queue is free again while App Store Connect processes the build.
 signed() {
   if [[ -f "${SIGNING}" && -f "${SIGNING_SCOPE}" ]]; then
-    /usr/bin/python3 -IS "${SIGNING_SCOPE}" "$@"
-  else
-    "$@"
+    set -- /usr/bin/python3 -IS "${SIGNING_SCOPE}" "$@"
   fi
+  if command -v apple-session > /dev/null; then
+    set -- apple-session run --app Committed --worktree "${ROOT_DIR}" -- "$@"
+  fi
+  "$@"
 }
 if ! signed true; then
   echo "error: can't sign the upload, so nothing was built." >&2
@@ -189,7 +193,7 @@ signed xcodebuild archive -project CommitStandings.xcodeproj -scheme CommitStand
   -destination 'generic/platform=iOS' -archivePath "${OUT_DIR}/Committed.xcarchive" \
   -derivedDataPath "${ROOT_DIR}/build/DerivedData-testflight" \
   CURRENT_PROJECT_VERSION="${BUILD}" "${AUTH[@]}" > "${OUT_DIR}/archive.log" 2>&1 \
-  || { grep -E "error:" "${OUT_DIR}/archive.log" | tail -20 >&2; exit 1; }
+  || { grep -E "error:" "${OUT_DIR}/archive.log" | tail -20 >&2 || tail -5 "${OUT_DIR}/archive.log" >&2; exit 1; }
 
 if (( WITH_SOUNDTRACK )) \
   && ! find "${OUT_DIR}/Committed.xcarchive/Products/Applications" -name year-in-review.m4a | grep -q .; then
@@ -202,7 +206,7 @@ echo "==> Uploading (log: ${OUT_DIR}/export.log)"
 signed xcodebuild -exportArchive -archivePath "${OUT_DIR}/Committed.xcarchive" \
   -exportOptionsPlist "${OUT_DIR}/ExportOptions.plist" -exportPath "${OUT_DIR}/export" \
   "${AUTH[@]}" > "${OUT_DIR}/export.log" 2>&1 \
-  || { grep -iE "error" "${OUT_DIR}/export.log" | tail -20 >&2; exit 1; }
+  || { grep -iE "error" "${OUT_DIR}/export.log" | tail -20 >&2 || tail -5 "${OUT_DIR}/export.log" >&2; exit 1; }
 
 # App Store Connect lists an upload only after a few minutes, and `asc publish --wait` waits for
 # processing of a build it can already find, so wait for it to appear first.
