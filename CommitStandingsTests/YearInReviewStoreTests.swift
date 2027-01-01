@@ -129,6 +129,40 @@ struct YearInReviewStoreTests {
         #expect(years.review?.race?.rival == "ben")
     }
 
+    /// GitHub answered with a page that has no calendar on it: ask again, and keep what's saved.
+    @Test func anUnreadablePageIsAskedForAgain() async {
+        await client.set("ben", .failure(.parseFailed("No day cells found")))
+        let years = launch()
+        await years.load()
+        #expect(!years.isComplete)
+        #expect(years.review?.awards.isEmpty == true)
+        await client.set("ben", .success(3))
+        await years.load()
+        #expect(years.review?.race?.rival == "ben")
+    }
+
+    @Test(arguments: [ContributionsError.parseFailed("No day cells found"), .network("HTTP 502"), .userNotFound])
+    func aFailedRecheckKeepsTheYear(error: ContributionsError) async {
+        clock.now = Self.date("2027-01-01T00:30:00Z")
+        let years = launch()
+        await years.load()
+        await client.set("ben", .failure(error))
+        clock.now = Self.date("2027-01-02T09:00:00Z")
+        await years.load()
+        #expect(years.isComplete)
+        #expect(years.review?.race?.rival == "ben")
+    }
+
+    @Test func tryAgainAsksForYourOwnYear() async {
+        await client.set("me", .failure(.userNotFound))
+        let years = launch()
+        await years.load()
+        #expect(years.review == nil)
+        await client.set("me", .success(2))
+        await years.load()
+        #expect(years.review?.total == 730)
+    }
+
     @Test func someoneWithoutACalendarIsntInTheYear() async {
         await client.set("ben", .failure(.userNotFound))
         let years = launch()

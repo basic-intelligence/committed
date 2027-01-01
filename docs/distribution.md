@@ -351,8 +351,8 @@ need no bump.
 
 The story's drums are licensed to one person, so the recording is never in this public repo and
 `CommitStandingsiOS/Soundtrack/` is git-ignored. `testflight.sh` copies it into the build from
-`~/.config/committed/year-in-review.m4a` (or `COMMITTED_SOUNDTRACK`), and stops if it isn't there
-or didn't reach the archive. A build without it works the same and plays silently: that's what CI,
+`~/.config/committed/year-in-review.m4a` (or `COMMITTED_SOUNDTRACK`), stops if it isn't there or
+didn't reach the archive, and removes its copy once the archive is built. A build without it works the same and plays silently: that's what CI,
 other checkouts and `--without-soundtrack` make. The Mac app is always silent, because hosted
 runners build it.
 

@@ -49,7 +49,8 @@ struct YearInReviewAppTests {
     }
 
     @Test func nothingShowsBeforeNewYear() async throws {
-        let model = try await model("2026-12-31T12:00:00Z")
+        // Still 2026 in every time zone.
+        let model = try await model("2026-12-30T12:00:00Z")
         await model.years.prepare()
         #expect(model.years.year == nil)
         #expect(model.years.card == nil)

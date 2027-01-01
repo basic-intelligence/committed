@@ -79,19 +79,11 @@ if (( ${#NOTES} > 4000 )); then
   exit 1
 fi
 
-# Xcode bundles whatever is in this git-ignored folder (CommitStandingsiOS is synchronized).
 SOUNDTRACK="${COMMITTED_SOUNDTRACK:-${HOME}/.config/committed/year-in-review.m4a}"
-SOUNDTRACK_DIR="${ROOT_DIR}/CommitStandingsiOS/Soundtrack"
-if (( WITH_SOUNDTRACK )); then
-  if [[ ! -s "${SOUNDTRACK}" ]]; then
-    echo "error: no soundtrack for the year in review at ${SOUNDTRACK}." >&2
-    echo "  Copy it there (docs/distribution.md → TestFlight), or pass --without-soundtrack." >&2
-    exit 1
-  fi
-  mkdir -p "${SOUNDTRACK_DIR}"
-  cp "${SOUNDTRACK}" "${SOUNDTRACK_DIR}/year-in-review.m4a"
-else
-  rm -f "${SOUNDTRACK_DIR}/year-in-review.m4a"
+if (( WITH_SOUNDTRACK )) && [[ ! -s "${SOUNDTRACK}" ]]; then
+  echo "error: no soundtrack for the year in review at ${SOUNDTRACK}." >&2
+  echo "  Copy it there (docs/distribution.md → TestFlight), or pass --without-soundtrack." >&2
+  exit 1
 fi
 
 ASC_KEY_ID="${ASC_KEY_ID:-$(asc auth status --output json | python3 -I -c '
@@ -146,6 +138,16 @@ cat > "${OUT_DIR}/ExportOptions.plist" <<EOF
 </plist>
 EOF
 
+# Xcode bundles whatever is in this git-ignored folder (CommitStandingsiOS is synchronized), so the
+# recording is there only while this archive builds: a later build in this checkout is silent.
+SOUNDTRACK_COPY="${ROOT_DIR}/CommitStandingsiOS/Soundtrack/year-in-review.m4a"
+trap 'rm -f "${SOUNDTRACK_COPY}"' EXIT
+rm -f "${SOUNDTRACK_COPY}"
+if (( WITH_SOUNDTRACK )); then
+  mkdir -p "$(dirname "${SOUNDTRACK_COPY}")"
+  cp "${SOUNDTRACK}" "${SOUNDTRACK_COPY}"
+fi
+
 echo "==> Archiving (log: ${OUT_DIR}/archive.log)"
 xcodebuild archive -project CommitStandings.xcodeproj -scheme CommitStandingsiOS -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "${OUT_DIR}/Committed.xcarchive" \
@@ -158,6 +160,7 @@ if (( WITH_SOUNDTRACK )) \
   echo "error: the archive has no soundtrack for the year in review." >&2
   exit 1
 fi
+rm -f "${SOUNDTRACK_COPY}"
 
 echo "==> Uploading (log: ${OUT_DIR}/export.log)"
 xcodebuild -exportArchive -archivePath "${OUT_DIR}/Committed.xcarchive" \

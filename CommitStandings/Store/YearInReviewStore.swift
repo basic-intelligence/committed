@@ -223,11 +223,12 @@ final class YearInReviewStore {
                 switch result {
                 case let .success(days):
                     updated.people[login] = .init(days: days, fetchedAt: now())
-                case .failure(.network):
-                    wanted.append(login)
+                case .failure(.userNotFound):
+                    // No calendar: they aren't in anyone's year, unless it was here before.
+                    updated.people[login] = .init(days: updated.people[login]?.days, fetchedAt: now())
                 case .failure:
-                    // No calendar to read: they aren't in anyone's year.
-                    updated.people[login] = .init(days: nil, fetchedAt: now())
+                    // GitHub didn't answer, or sent a page without a calendar. What's saved stays.
+                    wanted.append(login)
                 }
             }
             archive = updated
@@ -245,6 +246,8 @@ final class YearInReviewStore {
         let settled = ended.addingTimeInterval(86_400)
         return store.visibleCompetitors.map(\.username).filter { login in
             guard let person = archive.people[login] else { return true }
+            // Your own is always worth asking for again: without it there's no year to show.
+            if person.days == nil, login == store.selfCompetitor?.username { return true }
             return person.fetchedAt < settled && now.timeIntervalSince(person.fetchedAt) > 3_600
         }
     }
