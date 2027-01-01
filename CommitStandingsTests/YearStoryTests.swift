@@ -114,6 +114,20 @@ struct YearStoryTests {
 /// Draws the story for the years most likely to trip it: every half second of each, and every image.
 @MainActor
 struct YearStoryRenderTests {
+    /// The scroll stops on your biggest month's first week, and that's the month it names, whichever
+    /// day of the week the month begins on.
+    @Test(arguments: 2026...2037)
+    func theCalendarStopsOnYourBiggestMonth(year: Int) {
+        let calendar = CalendarYear(year)
+        for month in 0..<12 {
+            let days = calendar.days(inMonth: month)
+            let review = YearInReview(year: year, you: Self.person("me", { days.contains($0) ? 20 : 1 }, year: year), others: [])
+            #expect(review.bestMonth?.month == month)
+            #expect(YearCalendarScene.month(atRow: YearCalendarScene.targetRow(in: review), in: review) == month)
+            #expect(YearCalendarScene.month(atRow: 0, in: review) == 0)
+        }
+    }
+
     private nonisolated static func person(_ login: String, _ count: (Int) -> Int, year: Int) -> YearInReview.Person {
         .init(login: login, days: (0..<CalendarYear(year).dayCount).map(count))
     }

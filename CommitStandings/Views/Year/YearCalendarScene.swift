@@ -96,9 +96,7 @@ struct YearCalendarScene: View {
 
     /// The month under the header while the calendar scrolls, ending on your biggest.
     @ViewBuilder private var rollingMonth: some View {
-        let month = review.calendar.month(of: min(review.calendar.dayCount - 1, max(0, Int(row * 7) + 4 - lead)))
-        let shown = min(month, review.bestMonth?.month ?? 0)
-        Text(CalendarYear.monthName(shown))
+        Text(CalendarYear.monthName(Self.month(atRow: row, in: review)))
             .font(stage.display(60))
             .tracking(-2 * stage.unit)
             .foregroundStyle(Color.lime)
@@ -230,10 +228,20 @@ struct YearCalendarScene: View {
     private var lead: Int { review.calendar.firstWeekday }
 
     /// The calendar's row the scroll stops at: your biggest month's first week.
-    private var targetRow: Double {
+    static func targetRow(in review: YearInReview) -> Double {
         guard let month = review.bestMonth?.month else { return 0 }
-        return Double((review.calendar.monthStarts[month] + lead) / 7)
+        return Double((review.calendar.monthStarts[month] + review.calendar.firstWeekday) / 7)
     }
+
+    /// The month to name with `row` at the top, no later than your biggest. It's the month of the
+    /// row's last square: a month can begin on any day of its first week, even the last.
+    static func month(atRow row: Double, in review: YearInReview) -> Int {
+        let last = Int((row * 7).rounded()) + 6 - review.calendar.firstWeekday
+        let month = review.calendar.month(of: min(max(last, 0), review.calendar.dayCount - 1))
+        return min(month, review.bestMonth?.month ?? 0)
+    }
+
+    private var targetRow: Double { Self.targetRow(in: review) }
 
     private var row: Double { targetRow * Ease.inOut(Ease.part(days, 3.2, 5)) }
 

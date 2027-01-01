@@ -9,6 +9,13 @@ User-facing changes by platform and version. See the [desktop releases](https://
 - Your 2026: play your year on GitHub as a one-minute story with its own drum soundtrack. It counts up your total contributions, finds your longest streak, writes your release notes, and hands out six awards across your board. Look for the card at the top of your Board in January, or open it from your own profile any time.
 - Share your year, everyone's awards or your release notes as a story image, copy the notes for your README, or send a friend the trophy they won.
 
+## Desktop 0.1.56
+
+### Fixes
+
+- On Mac, Your 2026 names the right month when your biggest was February, March, August or November.
+- On Mac, the awards no longer disappear when GitHub can't load one person's year. They're left out until it can.
+
 ## Desktop 0.1.55
 
 ### New features
