@@ -7,7 +7,8 @@ import Sparkle
 @Observable
 final class AppUpdater {
     /// True while Sparkle has a scheduled (non-user-initiated) update waiting that we chose to
-    /// surface ourselves instead of letting the standard driver pop an unfocused alert.
+    /// surface ourselves instead of letting the standard driver pop an unfocused alert — including
+    /// automatic background downloads staged to install on quit.
     private(set) var updateAvailable = false
     /// Display version of the waiting update (e.g. "0.1.8"), for the banner and menu labels.
     private(set) var latestVersion: String?
@@ -17,15 +18,22 @@ final class AppUpdater {
 
     @ObservationIgnored private var settingObservers: [NSKeyValueObservation] = []
     @ObservationIgnored private let updaterController: SPUStandardUpdaterController
-    // Retained because SPUStandardUpdaterController holds the user-driver delegate weakly.
+    // Retained because SPUStandardUpdaterController holds both delegates weakly.
+    @ObservationIgnored private let updaterDelegate = StagedUpdateDelegate()
     @ObservationIgnored private let driverDelegate = GentleReminderDelegate()
+
+    // Internal for tests verifying the real Sparkle delegate callbacks directly.
+    var sparkleUpdater: SPUUpdater { updaterController.updater }
+    var sparkleUpdaterDelegate: any SPUUpdaterDelegate { updaterDelegate }
+    var sparkleUserDriverDelegate: any SPUStandardUserDriverDelegate { driverDelegate }
 
     init(startingUpdater: Bool = !AppUpdater.isRunningTests) {
         updaterController = SPUStandardUpdaterController(
             startingUpdater: startingUpdater,
-            updaterDelegate: nil,
+            updaterDelegate: updaterDelegate,
             userDriverDelegate: driverDelegate
         )
+        updaterDelegate.updater = self
         driverDelegate.updater = self
         // Sparkle owns these preferences. Bridge its KVO changes into Observation
         // so both our checkbox and manual-check button stay in sync with its UI.
@@ -70,8 +78,8 @@ final class AppUpdater {
     }
 
     /// User tapped the in-app "Update" affordance for a gently-surfaced update. Same call as
-    /// the manual check: when a scheduled update is already in progress, Sparkle short-circuits
-    /// checkForUpdates to bring that pending alert into focus rather than re-fetching.
+    /// the manual check: when a scheduled alert is pending or a background download is already
+    /// staged to install on quit, Sparkle resumes it directly without re-downloading.
     func installUpdate() {
         activateAndShowUpdates()
     }
@@ -83,6 +91,30 @@ final class AppUpdater {
 
     private static var isRunningTests: Bool {
         NSClassFromString("XCTestCase") != nil
+    }
+}
+
+/// Surfaces automatic background downloads staged for install-on-quit. With SUAutomaticallyUpdate
+/// enabled (the default), Sparkle downloads and stages updates silently without calling
+/// SPUStandardUserDriverDelegate until SUScheduledImpatientCheckInterval (7 days) elapses.
+/// Menu-bar (LSUIElement) apps are rarely quit manually, and staged Autoupdate helpers do not
+/// survive a macOS reboot, so we light up the gentle dot + banner as soon as the update is staged.
+///
+/// Kept separate from GentleReminderDelegate because SPUUpdaterDelegate is @MainActor-isolated in
+/// Sparkle while SPUStandardUserDriverDelegate is nonisolated.
+private final class StagedUpdateDelegate: NSObject, SPUUpdaterDelegate {
+    weak var updater: AppUpdater?
+
+    // Returning false lets Sparkle's scheduler keep running (so a newer release can supersede a
+    // stale staged one) while leaving the staged update ready for quit or for installUpdate() to
+    // resume straight into Sparkle's "Install and Relaunch" prompt without re-downloading.
+    func updater(
+        _ updater: SPUUpdater,
+        willInstallUpdateOnQuit item: SUAppcastItem,
+        immediateInstallationBlock immediateInstallHandler: @escaping () -> Void
+    ) -> Bool {
+        self.updater?.markUpdateFound(item.displayVersionString)
+        return false
     }
 }
 
