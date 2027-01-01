@@ -12,10 +12,18 @@
       }
     },
     {
+      "file": "iphone-days-landing.png",
+      "caption": "Story: January landing a day at a time",
+      "capture": {
+        "sourceCommit": "be8f0b8d34f62f62eef790fb9d75d656e802a76e",
+        "fixture": true
+      }
+    },
+    {
       "file": "iphone-days.png",
       "caption": "Story: the best month",
       "capture": {
-        "sourceCommit": "d0e7d7e6004a8c49c8c8558b56a46ad14428f195",
+        "sourceCommit": "be8f0b8d34f62f62eef790fb9d75d656e802a76e",
         "fixture": true
       }
     },
