@@ -37,14 +37,14 @@ struct YearCalendarScene: View {
                     .at(24, 24, stage)
                     .leaves(streak, at: Self.lift - 0.02)
             }
-            if days < 2.5 {
+            if days < 2.1 {
                 YearHeadline(stage: stage, lines: opening, size: 56)
                     .at(24, 82, stage)
-                    .leaves(days, at: 2.15)
+                    .leaves(days, at: 1.85)
                 firstDay
-                    .opacity(1 - Ease.part(days, 2.05, 2.25))
+                    .opacity(1 - Ease.part(days, 1.75, 1.95))
             }
-            if days > 2.4, total < 0.3 {
+            if days > 2.1, total < 0.3 {
                 rollingMonth.leaves(total, at: 0)
                 biggestMonth.leaves(total, at: 0)
             }
@@ -105,7 +105,7 @@ struct YearCalendarScene: View {
             .fixedSize()
             .contentTransition(.identity)
             .at(22, 73, stage)
-            .opacity(Ease.part(days, 2.4, 2.55))
+            .opacity(Ease.part(days, 2.1, 2.25))
     }
 
     private var biggestMonth: some View {
@@ -234,9 +234,39 @@ struct YearCalendarScene: View {
         return Double((review.calendar.monthStarts[month] + review.calendar.firstWeekday) / 7)
     }
 
-    /// The days landing one at a time, January 1 to the end of your biggest month.
+    /// The days landing one at a time, January 1 to the end of your biggest month. January 2 lands as
+    /// the camera finishes pulling back, so none of them lands out of view.
     static func opening(in review: YearInReview) -> YearRamp {
-        YearRamp(count: biggestMonth(in: review).upperBound, start: 2.05, end: 4.95)
+        YearRamp(count: biggestMonth(in: review).upperBound, start: 2.2, end: 4.95)
+    }
+
+    /// The opening's view of the calendar: close on January 1, then back to the whole week and down it.
+    struct Camera {
+        let pitch: Double
+        let cell: Double
+        private let x0: Double
+        private let y0: Double
+        private let row: Double
+        private let lead: Int
+
+        /// `time` seconds into the first chapter.
+        init(at time: Double, in review: YearInReview) {
+            let (near, far) = (YearCalendarScene.near, YearCalendarScene.far)
+            let zoom = Ease.inOut(Ease.part(time, 1.7, 2.4))
+            lead = review.calendar.firstWeekday
+            pitch = exp(Ease.mix(log(near.pitch), log(far.pitch), zoom))
+            cell = pitch * Ease.mix(near.cell / near.pitch, far.cell / far.pitch, zoom)
+            let closeness = (pitch - far.pitch) / (near.pitch - far.pitch)
+            x0 = Ease.mix(24 + Double(lead) * far.pitch, 24, closeness)
+            y0 = Ease.mix(YearCalendarScene.calendarTop, 268, closeness)
+            // Down after the squares, keeping the newest one in view.
+            row = YearCalendarScene.targetRow(in: review) * pow(YearCalendarScene.opening(in: review).progress(at: time), 1.25)
+        }
+
+        func origin(of day: Int) -> CGPoint {
+            let index = day + lead
+            return CGPoint(x: x0 + Double(index % 7 - lead) * pitch, y: y0 + (Double(index / 7) - row) * pitch)
+        }
     }
 
     /// The rest of the year landing around your biggest month.
@@ -277,9 +307,6 @@ struct YearCalendarScene: View {
 
     private var targetRow: Double { Self.targetRow(in: review) }
 
-    /// The calendar follows the squares down, keeping the newest one in view.
-    private var row: Double { targetRow * pow(Self.opening(in: review).progress(at: days), 1.25) }
-
     private static let near = (pitch: 280.0, cell: 262.0)
     private static let far = (pitch: 48.9, cell: 42.6)
     private static let calendarTop = 284.0
@@ -295,14 +322,9 @@ struct YearCalendarScene: View {
     private func draw(_ context: inout GraphicsContext) {
         context.enter(stage)
         let bounds = stage.bounds
-        let (near, far) = (Self.near, Self.far)
-        let zoom = Ease.inOut(Ease.part(days, 2, 3))
-        let pitch = exp(Ease.mix(log(near.pitch), log(far.pitch), zoom))
-        let cell = pitch * Ease.mix(near.cell / near.pitch, far.cell / far.pitch, zoom)
-        let closeness = (pitch - far.pitch) / (near.pitch - far.pitch)
-        let x0 = Ease.mix(24 + Double(lead) * far.pitch, 24, closeness)
-        let y0 = Ease.mix(Self.calendarTop, 268, closeness)
-        let row = row
+        let far = Self.far
+        let camera = Camera(at: days, in: review)
+        let cell = camera.cell
         let month = Self.biggestMonth(in: review)
         let (opening, rest) = (Self.opening(in: review), Self.rest(in: review))
         let focus = Ease.part(days, 4.75, 5.15)
@@ -315,10 +337,8 @@ struct YearCalendarScene: View {
         for day in review.days.indices {
             let inRun = run.map { ($0.first...$0.last).contains(day) } ?? false
             if !inRun, gone <= 0 { continue }
-            let index = day + lead
-            let column = Double(index % 7)
-            var x = x0 + (column - Double(lead)) * pitch
-            var y = y0 + (Double(index / 7) - row) * pitch
+            let column = Double((day + lead) % 7)
+            var (x, y) = (camera.origin(of: day).x, camera.origin(of: day).y)
             var size = cell
             var alpha = month.contains(day) ? 1 : Ease.mix(1, 0.24, focus)
             let level = review.levels[day]

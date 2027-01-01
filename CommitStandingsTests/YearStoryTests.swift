@@ -156,6 +156,28 @@ struct YearStoryRenderTests {
         }
     }
 
+    /// Every square arrives where it can be seen, on the design and below the heading. One that has
+    /// more than a frame to itself is still there when it has landed; the rest stream past.
+    @Test(arguments: 2026...2037)
+    func noSquareLandsOutOfView(year: Int) {
+        let calendar = CalendarYear(year)
+        for month in 0..<12 {
+            let busiest = calendar.days(inMonth: month)
+            let review = Self.review("me", { busiest.contains($0) ? 20 : 1 }, year: year)
+            let ramp = YearCalendarScene.opening(in: review)
+            let missed = (1..<ramp.count).filter { day in
+                let alone = ramp.arrival(day) - ramp.arrival(day - 1) > 1.0 / 60
+                return (alone ? [0, YearRamp.landing] : [0]).contains { after in
+                    let camera = YearCalendarScene.Camera(at: ramp.arrival(day) + after, in: review)
+                    let spot = camera.origin(of: day)
+                    return spot.x < 0 || spot.x + camera.cell > YearStage.design.width
+                        || spot.y < 230 || spot.y + camera.cell > YearStage.design.height
+                }
+            }
+            #expect(missed.isEmpty, "\(CalendarYear.monthName(month)): days \(missed.prefix(5))")
+        }
+    }
+
     private nonisolated static func review(_ login: String, _ count: (Int) -> Int, year: Int) -> YearInReview {
         .init(year: year, login: login, days: (0..<CalendarYear(year).dayCount).map(count))
     }
