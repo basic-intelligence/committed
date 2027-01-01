@@ -2,6 +2,19 @@
 
 User-facing changes by platform and version. See the [desktop releases](https://github.com/basic-intelligence/commit-standings-releases/releases) and the [App Store](https://apps.apple.com/app/committed-commit-leaderboard/id6831797452) for availability.
 
+## iPhone 1.1.8
+
+### New features
+
+- Your 2026: play your year on GitHub as a one-minute story with its own drum soundtrack. It counts up your total contributions, finds your longest streak, writes your release notes, and hands out six awards across your board. Look for the card at the top of your Board in January, or open it from your own profile any time.
+- Share your year, everyone's awards or your release notes as a story image, copy the notes for your README, or send a friend the trophy they won.
+
+## Desktop 0.1.55
+
+### New features
+
+- On Mac, Your 2026 plays your year on GitHub as a one-minute story: your total contributions, your longest streak, your release notes, and six awards across your board. Open it from the card at the top of the menu in January, or from the ⋯ menu any time. Share or save the images from the last screen.
+
 ## iPhone 1.1.7
 
 ### Improvements

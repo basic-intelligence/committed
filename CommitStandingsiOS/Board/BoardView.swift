@@ -157,6 +157,19 @@ struct BoardLeaderboard: View {
         let rivals = model.yourRivals(ranked: entries)
 
         List {
+            // January: the year that just ended, until you dismiss it.
+            if let review = model.years.card {
+                Section {
+                    YearCardView(review: review, watch: { model.isShowingYear = true }) {
+                        withAnimation(.snappy) { model.years.dismissCard() }
+                    }
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+                }
+            }
+
             // A record you set today, first thing on the Board, under the Window switch's bar.
             if let record = model.recordCard {
                 Section {
@@ -229,6 +242,17 @@ struct BoardLeaderboard: View {
         .listStyle(.plain)
         .inkScreen()
         .accessibilityLabel("Leaderboard")
+        // In January the year loads behind the Board, so its card opens at once.
+        .onChange(of: store.lastUpdated, initial: true) {
+            Task { await model.years.prepare() }
+        }
+        #if DEBUG
+        .task {
+            guard ScreenshotFixture.opensYear else { return }
+            while !model.years.isComplete, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
+            model.isShowingYear = true
+        }
+        #endif
     }
 
     /// The very first sync, before any row has numbers: one explanation instead of a board of

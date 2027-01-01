@@ -95,12 +95,12 @@ them, so a new branch reuses them as they are:
 
 | Device | UDID | Runtime | Use |
 | --- | --- | --- | --- |
-| iPhone Duo | `94D56458-B90B-484A-BA5E-16748D2CBEE5` | iOS 27.1 | iPhone app review, Duo layouts |
-| iPhone 18 Pro Max | `CAE5A835-4734-4944-8CF5-4BCB043FE467` | iOS 27.0 | Conventional iPhone layout |
+| iPhone Duo | `A73BADC1-BD01-4EB0-9036-95881A854F38` | iOS 27.2 | iPhone app review, Duo layouts |
+| iPhone 18 Pro Max | `71264D5F-F920-4561-8A97-EC7E8CE54627` | iOS 27.2 | Conventional iPhone layout |
 
-The iPhone app's deployment target is iOS 27.1, so the iPhone 18 Pro Max cannot run
-it until an iOS 27.1 runtime supports that model; review on the iPhone Duo until
-then and report the gap. Availability is not an instruction to boot both. Other apps
+The iPhone app needs iOS 27.1 or later. Installing a new Xcode can replace the runtime
+and these devices; update this table when it does. Availability is not an instruction
+to boot both. Other apps
 keep their own saved state on these devices; preserve it. See
 [iOS worktree hygiene](../../docs/IOS_WORKTREE_HYGIENE.md) before interactive work.
 

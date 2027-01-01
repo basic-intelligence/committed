@@ -9,6 +9,7 @@ struct CommitStandingsApp: App {
     @State private var notifications: NotificationService
     @State private var updater: AppUpdater
     @State private var personWindow: PersonWindowModel
+    @State private var years: YearInReviewStore
     @State private var shareSnapshot: WidgetSnapshot?
 
     init() {
@@ -23,6 +24,7 @@ struct CommitStandingsApp: App {
         _auth = State(initialValue: services.auth)
         _updater = State(initialValue: AppUpdater())
         _personWindow = State(initialValue: PersonWindowModel(store: services.store))
+        _years = State(initialValue: services.years)
     }
 
     var body: some Scene {
@@ -34,6 +36,7 @@ struct CommitStandingsApp: App {
                 .environment(roster)
                 .environment(notifications)
                 .environment(personWindow)
+                .environment(years)
                 .task {
                     if auth.isSignedIn {
                         // Re-fetch the display name each launch so the hero shows a real first
@@ -87,6 +90,8 @@ struct CommitStandingsApp: App {
         .windowToolbarStyle(.unifiedCompact)
 
         BoardShareWindow(snapshot: shareSnapshot)
+
+        YearInReviewWindow(years: years)
 
         // One person at a time, opened by clicking a board row: clicking someone else switches it
         // to them, and clicking the person shown brings it forward. Not restored at launch, when

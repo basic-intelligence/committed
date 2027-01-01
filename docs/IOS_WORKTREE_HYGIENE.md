@@ -52,12 +52,11 @@ Reuse these existing devices by exact UDID:
 
 | Device | UDID | Runtime | Purpose |
 | --- | --- | --- | --- |
-| iPhone Duo | `94D56458-B90B-484A-BA5E-16748D2CBEE5` | iOS 27.1 | iPhone app review, Duo layouts |
-| iPhone 18 Pro Max | `CAE5A835-4734-4944-8CF5-4BCB043FE467` | iOS 27.0 | Conventional iPhone layout |
+| iPhone Duo | `A73BADC1-BD01-4EB0-9036-95881A854F38` | iOS 27.2 | iPhone app review, Duo layouts |
+| iPhone 18 Pro Max | `71264D5F-F920-4561-8A97-EC7E8CE54627` | iOS 27.2 | Conventional iPhone layout |
 
-The iPhone app requires iOS 27.1. The iPhone 18 Pro Max stays on iOS 27.0 until a
-27.1 runtime supports it, so it cannot run the iPhone app yet; review on the iPhone
-Duo and report the gap. Both devices are shared with other apps; keep their saved
+The iPhone app requires iOS 27.1 or later, which both run. Installing a new Xcode can
+replace the runtime and these devices; update this table when it does. Both devices are shared with other apps; keep their saved
 state. The roster is not an instruction to boot both or to delete older devices.
 
 Read the current inventory and select an exact UDID before building:

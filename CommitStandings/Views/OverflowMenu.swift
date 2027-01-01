@@ -7,6 +7,7 @@ struct OverflowMenu: View {
     @Environment(StandingsStore.self) private var store
     @Environment(RefreshCoordinator.self) private var refresh
     @Environment(AuthModel.self) private var auth
+    @Environment(YearInReviewStore.self) private var years
     @Environment(\.openWindow) private var openWindow
     let updater: AppUpdater
     let close: () -> Void
@@ -44,6 +45,9 @@ struct OverflowMenu: View {
             if auth.isSignedIn, store.hasSelf {
                 MenuDivider()
                 MenuRow(title: "People…", action: act { FullRankingsWindow.open(openWindow) })
+                if let year = years.year {
+                    MenuRow(title: "\(YearInReview.title(year))…", action: act { YearInReviewWindow.open(openWindow) })
+                }
             }
 
             // Account + quit

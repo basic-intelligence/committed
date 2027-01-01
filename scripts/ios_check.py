@@ -3,8 +3,8 @@
 
   mac  Mac gate: CommitStandings build + test (same flags as CI), optionally the
        local packaging smoke test (--package).
-  ios  iPhone app: CommitStandingsiOS tests on one disposable iPhone Duo / iOS 27.1
-       simulator that is deleted afterwards.
+  ios  iPhone app: CommitStandingsiOS tests on one disposable iPhone Duo simulator
+       (iOS 27.1 or later) that is deleted afterwards.
 """
 import argparse
 import json
@@ -21,7 +21,7 @@ from ios_session import serialized_native
 PROJECT = 'CommitStandings.xcodeproj'
 IOS_SCHEME = 'CommitStandingsiOS'
 IOS_TESTS = 'CommitStandingsiOSTests'
-IOS_RUNTIME = 'com.apple.CoreSimulator.SimRuntime.iOS-27-1'
+IOS_MINIMUM = (27, 1)
 IOS_DEVICE_TYPE = 'com.apple.CoreSimulator.SimDeviceType.iPhone-Duo'
 # Ad hoc signing without a team: identical to .github/workflows/ci.yml, no credentials.
 UNSIGNED = ['CODE_SIGN_STYLE=Manual', 'CODE_SIGN_IDENTITY=-', 'DEVELOPMENT_TEAM=']
@@ -40,6 +40,18 @@ def mac_minimum_gib():
 
 def ios_scheme_present(root=ROOT):
     return (root / PROJECT / 'xcshareddata' / 'xcschemes' / f'{IOS_SCHEME}.xcscheme').is_file()
+
+
+def version_of(runtime):
+    return tuple(int(part) for part in runtime['version'].split('.'))
+
+
+def iphone_runtime(runtimes):
+    """The newest installed iOS runtime that runs an iPhone Duo and the app, or None. Xcode
+    replaces its runtime with each update, so the version isn't fixed here."""
+    usable = [r for r in runtimes if r.get('isAvailable') and version_of(r) >= IOS_MINIMUM
+              and any(t['identifier'] == IOS_DEVICE_TYPE for t in r.get('supportedDeviceTypes', []))]
+    return max(usable, key=version_of, default=None)
 
 
 def new_run_directory(suite):
@@ -80,16 +92,16 @@ def run_ios(only_testing, test_timeout=1800):
     xcode = subprocess.check_output(['xcodebuild', '-version'], text=True)
     print(xcode, flush=True)
     runtimes = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'runtimes', '-j']))['runtimes']
-    runtime = next((r for r in runtimes if r['identifier'] == IOS_RUNTIME and r.get('isAvailable')), None)
+    runtime = iphone_runtime(runtimes)
     if not runtime:
-        raise RuntimeError('The iPhone app needs the iOS 27.1 Simulator runtime. Install it through Xcode '
+        raise RuntimeError('The iPhone app needs an iPhone Duo Simulator runtime, iOS 27.1 or later. Install it through Xcode '
                            'Settings → Components; do not lower the deployment target. Available: '
                            + ', '.join(r['name'] for r in runtimes))
     print(json.dumps({key: runtime[key] for key in ['name', 'version', 'buildversion', 'identifier']}), flush=True)
     run = new_run_directory('ios')
     ownership = {}
     try:
-        with SimulatorPool(minimum_gib=minimum_gib()).lease(IOS_RUNTIME, IOS_DEVICE_TYPE, ROOT) as ownership:
+        with SimulatorPool(minimum_gib=minimum_gib()).lease(runtime['identifier'], IOS_DEVICE_TYPE, ROOT) as ownership:
             device = ownership['udid']
             ownership.update(sourceRevision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
                              suite='ios', xcode=xcode)

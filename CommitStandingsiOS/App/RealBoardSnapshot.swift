@@ -138,13 +138,20 @@ enum SnapshotServices {
 
     /// The snapshot's calendars, the same on every fetch: Today shows no movement, as nothing
     /// was seen to move.
-    private struct SnapshotContributions: ContributionsFetching {
+    private struct SnapshotContributions: ContributionsFetching, YearContributionsFetching {
         let snapshot: BoardSnapshot
 
         func standingCounts(for username: String, window: ContributionWindow, asOf reference: Date)
             async -> Result<StandingCounts, ContributionsError> {
             guard let history = snapshot.history(for: username) else { return .failure(.network("offline")) }
             return .success(StandingCounts(history: history, window: window, asOf: reference))
+        }
+
+        /// The year from the saved calendar: whole when the snapshot was taken on December 31.
+        func days(in year: Int, for username: String) async -> Result<[Int], ContributionsError> {
+            guard let saved = snapshot.calendars[username] else { return .failure(.userNotFound) }
+            let calendar = CalendarYear(year)
+            return .success((0..<calendar.dayCount).map { saved[calendar.key(of: $0)] ?? 0 })
         }
     }
 

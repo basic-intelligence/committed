@@ -11,6 +11,8 @@ final class CommittedServices {
     let refresh: RefreshCoordinator
     let auth: AuthModel
     let notifications: NotificationService
+    /// Your year in review, from January 1.
+    let years: YearInReviewStore
 
     /// Extra work on Disconnect GitHub, after the token and this account's board are gone. The
     /// iPhone ends Live rank here; the Mac sets nothing.
@@ -39,6 +41,7 @@ final class CommittedServices {
         rosterPersistence: (any GitHubRosterPersistence)? = nil,
         legacyBackup: (any CompetitorPersistence)? = nil,
         contributions: any ContributionsFetching = ContributionsClient(),
+        yearArchive: any YearArchivePersistence = InMemoryYearArchivePersistence(),
         notifications: NotificationService = NotificationService(),
         gitHubAuth: GitHubAuth = GitHubAuth(clientID: GitHubConfig.clientID, scope: GitHubConfig.scope),
         accountFactory: @escaping @Sendable (String) -> GitHubAccountClient = { GitHubAccountClient(token: $0) },
@@ -59,12 +62,18 @@ final class CommittedServices {
             notifier: notifications,
             beforeRefresh: { reason in await roster.refresh(force: reason == .manual) }
         )
+        // The same source as the board's counts, when it can read a whole year.
+        let years = YearInReviewStore(
+            store: store, client: contributions as? any YearContributionsFetching ?? NoYearContributions(),
+            persistence: yearArchive, now: now
+        )
         let hooks = Hooks()
         self.hooks = hooks
         self.store = store
         self.roster = roster
         self.refresh = refresh
         self.notifications = notifications
+        self.years = years
         self.auth = AuthModel(
             credentials: credentials,
             auth: gitHubAuth,
@@ -73,7 +82,7 @@ final class CommittedServices {
                 await hooks.onSignedIn()
                 await refresh.refreshAll(reason: .manual)
             },
-            onSignedOut: { refresh.invalidate(); roster.disconnect(); hooks.onDisconnect() }
+            onSignedOut: { refresh.invalidate(); years.reset(); roster.disconnect(); hooks.onDisconnect() }
         )
     }
 
@@ -105,7 +114,8 @@ final class CommittedServices {
             ),
             credentials: KeychainGitHubCredentialStore(),
             rosterPersistence: UserDefaultsGitHubRosterPersistence(),
-            legacyBackup: legacyBackup
+            legacyBackup: legacyBackup,
+            yearArchive: FileYearArchivePersistence.live() ?? InMemoryYearArchivePersistence()
         )
     }
 }

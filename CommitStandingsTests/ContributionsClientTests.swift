@@ -70,6 +70,27 @@ struct ContributionsClientTests {
         #expect(history.total(for: .weekly, asOf: reference) == 5)
     }
 
+    /// The year in review asks the same page for one calendar year, and gets a count for every day.
+    @Test func days_asksForTheWholeYear() async throws {
+        nonisolated(unsafe) var asked: URL?
+        MockURLProtocol.handler = { request in
+            asked = request.url
+            return (200, self.data(#"<td data-date="2024-01-01" data-count="3"></td><td data-date="2024-12-31" data-count="7"></td>"#))
+        }
+        let days = try await makeClient().days(in: 2024, for: "addisonk").get()
+        #expect(asked?.path == "/users/addisonk/contributions")
+        #expect(asked?.query == "from=2024-01-01&to=2024-12-31")
+        #expect(days.count == 366)
+        #expect(days.first == 3 && days.last == 7 && days.reduce(0, +) == 10)
+    }
+
+    /// A page for some other year is a failure, not a year of zeros.
+    @Test func days_refusesAnotherYearsPage() async {
+        MockURLProtocol.handler = { _ in (200, self.contributionsHTML(count: 5)) }
+        let result = await makeClient().days(in: 2023, for: "addisonk")
+        #expect(throws: ContributionsError.self) { try result.get() }
+    }
+
     @Test func standingCounts_userNotFound_returnsFailure() async {
         MockURLProtocol.handler = { _ in (404, Data()) }
         let result = await makeClient().standingCounts(for: "ghost", window: .weekly, asOf: reference)

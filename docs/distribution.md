@@ -347,6 +347,21 @@ targets and rename `appstore/metadata/version/<old>` to the new number with a ne
 `testflight.sh` refuses to upload when the two differ (unless `--testflight-only`). Build numbers
 need no bump.
 
+#### The year in review's soundtrack
+
+The story's drums are licensed to one person, so the recording is never in this public repo and
+`CommitStandingsiOS/Soundtrack/` is git-ignored. `testflight.sh` copies it into the build from
+`~/.config/committed/year-in-review.m4a` (or `COMMITTED_SOUNDTRACK`), stops if it isn't there or
+didn't reach the archive, and removes its copy once the archive is built. A build without it works the same and plays silently: that's what CI,
+other checkouts and `--without-soundtrack` make. The Mac app is always silent, because hosted
+runners build it.
+
+The master, the script that makes it and the license notes are in Addison's private Dropbox, under
+Video Production → Committed → Year in review. It's 54 seconds at 120 bpm, and its bars match
+`YearStoryTimeline`, so a change to a part's length needs a new mix. Sounds used (Ocular Sounds):
+Pendulum's Soft Wilderness, Shake It, Athletes Unite, Fast Forward and Off Road loops, and the last
+hit of Nomadica's In Pursuit.
+
 The App Store privacy label lists the GitHub username and the usernames of people on your board,
 linked to device identifiers, for app functionality (sent to the Committed relay).
 

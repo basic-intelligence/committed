@@ -36,5 +36,20 @@ class CapacityFloorTests(unittest.TestCase):
         self.assertEqual(calls[0]['minimum_gib'], 8)
 
 
+class RuntimeTests(unittest.TestCase):
+    def runtime(self, version, duo=True, available=True):
+        types = [{'identifier': check.IOS_DEVICE_TYPE}] if duo else [{'identifier': 'iPhone-18-Pro'}]
+        return {'version': version, 'isAvailable': available, 'supportedDeviceTypes': types}
+
+    def test_the_newest_runtime_that_runs_an_iphone_duo_is_used(self):
+        older, newer = self.runtime('27.1'), self.runtime('27.2')
+        self.assertIs(check.iphone_runtime([newer, older, self.runtime('27.3', duo=False)]), newer)
+
+    def test_runtimes_the_app_cannot_use_are_left_out(self):
+        self.assertIsNone(check.iphone_runtime([
+            self.runtime('27.0'), self.runtime('27.2', available=False), self.runtime('27.2', duo=False),
+        ]))
+
+
 if __name__ == '__main__':
     unittest.main()

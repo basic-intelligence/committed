@@ -47,9 +47,11 @@ struct ContributionsClient: ContributionsFetching {
         }
     }
 
-    /// The person's whole calendar (about 53 weeks), from one page.
-    private func history(for username: String) async -> Result<ContributionHistory, ContributionsError> {
-        let url = baseURL.appendingPathComponent("users/\(username)/contributions")
+    /// The person's calendar from one page: about 53 weeks ending today, or the dates in `query`.
+    func history(for username: String, query: [URLQueryItem] = []) async
+        -> Result<ContributionHistory, ContributionsError> {
+        var url = baseURL.appendingPathComponent("users/\(username)/contributions")
+        if !query.isEmpty { url.append(queryItems: query) }
         var request = URLRequest(url: url)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("text/html", forHTTPHeaderField: "Accept")
