@@ -210,6 +210,16 @@ extension GraphicsContext {
         opacity = amount
         fill(Path(roundedRect: CGRect(x: x, y: y, width: size, height: size), cornerRadius: size * 0.17), with: .color(color))
     }
+
+    /// A square popping into its place, `landed` from 0 to 1, with a `flash` of lime.
+    mutating func square(_ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ color: Color, opacity amount: Double = 1,
+                         landed: Double, flash: Double = 0) {
+        guard landed > 0 else { return }
+        let scale = landed < 1 ? Ease.mix(0.35, 1, Ease.back(landed)) : 1
+        let (x, y, size) = (x + size * (1 - scale) / 2, y + size * (1 - scale) / 2, size * scale)
+        square(x, y, size, color, opacity: amount * min(1, landed * 3))
+        square(x, y, size, .lime, opacity: flash * min(1, landed * 3))
+    }
 }
 
 // MARK: - Faces

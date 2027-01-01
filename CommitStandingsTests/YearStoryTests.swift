@@ -48,6 +48,37 @@ struct YearStoryTests {
         }
     }
 
+    // MARK: Squares
+
+    /// One at a time, each sooner after the last until they ease off, and all of them in by the end.
+    @Test(arguments: [2, 14, 31, 100, 259, 335, 366])
+    func squaresLandOneAtATimeFasterAndFaster(count: Int) {
+        let ramp = YearRamp(count: count, start: 2, end: 5)
+        let arrivals = (0..<count).map(ramp.arrival)
+        #expect(arrivals.first == 2)
+        #expect(abs(arrivals[count - 1] - 5) < 0.001)
+        let gaps = zip(arrivals.dropFirst(), arrivals).map { $0 - $1 }
+        #expect(gaps.allSatisfy { $0 > 0 })
+        let turn = arrivals.firstIndex { $0 > 2 + 3 * 0.85 } ?? count
+        #expect(zip(gaps.dropFirst(), gaps).prefix(max(0, turn - 2)).allSatisfy { $0 < $1 })
+        for index in 0..<count { #expect(ramp.arrived(at: arrivals[index] + 1e-6) == index + 1) }
+        #expect(ramp.arrived(at: 1.9) == 0 && ramp.arrived(at: 9) == count)
+    }
+
+    @Test func aRampOfOneOrNoneHoldsUp() {
+        #expect(YearRamp(count: 1, start: 1, end: 2).arrived(at: 1) == 1)
+        #expect(YearRamp(count: 0, start: 1, end: 2).arrived(at: 2) == 0)
+    }
+
+    /// The total counts the squares as they land, from your biggest month to the whole year.
+    @Test func theTotalCountsTheSquaresThatHaveLanded() {
+        let review = review((0..<365).map { $0 * 7 % 11 + ((181..<212).contains($0) ? 30 : 0) })
+        let counts = stride(from: 0, through: 3, by: 0.05).map { YearCalendarScene.count(at: $0, in: review) }
+        #expect(counts.first == review.bestMonth?.total)
+        #expect(counts.last == review.total)
+        #expect(zip(counts.dropFirst(), counts).allSatisfy { $0 >= $1 })
+    }
+
     // MARK: Playing
 
     @Test func tapsMoveByChapterAndTheLastOneOpensTheShareScreen() {
@@ -112,8 +143,7 @@ struct YearStoryTests {
 /// Draws the story for the years most likely to trip it: every half second of each, and every image.
 @MainActor
 struct YearStoryRenderTests {
-    /// The scroll stops on your biggest month's first week, and that's the month it names, whichever
-    /// day of the week the month begins on.
+    /// The squares stop at the end of your biggest month, and that's the month the heading names.
     @Test(arguments: 2026...2037)
     func theCalendarStopsOnYourBiggestMonth(year: Int) {
         let calendar = CalendarYear(year)
@@ -121,8 +151,8 @@ struct YearStoryRenderTests {
             let days = calendar.days(inMonth: month)
             let review = Self.review("me", { days.contains($0) ? 20 : 1 }, year: year)
             #expect(review.bestMonth?.month == month)
-            #expect(YearCalendarScene.month(atRow: YearCalendarScene.targetRow(in: review), in: review) == month)
-            #expect(YearCalendarScene.month(atRow: 0, in: review) == 0)
+            #expect(YearCalendarScene.month(at: 5, in: review) == month)
+            #expect(YearCalendarScene.month(at: 2, in: review) == 0)
         }
     }
 

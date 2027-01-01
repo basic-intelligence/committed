@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Your quietest weekday, as a known issue: every week of the year as a column of squares, filled
-/// for the days you showed up.
+/// Your quietest weekday, as a known issue: a column for each weekday, and the days you showed up
+/// dropping into them one at a time, in the year's order, until one column falls short.
 struct YearQuietDayScene: View {
     let review: YearInReview
     let stage: YearStage
@@ -25,18 +25,19 @@ struct YearQuietDayScene: View {
                     .foregroundStyle(Color.ink)
                     .fixedSize()
                     .at(24, 158, stage)
-                    .opacity(Ease.part(time, 1.05, 1.25))
+                    .opacity(Ease.part(time, 1.75, 1.95))
                 stamp.at(24, 206, stage)
+                let counts = counts
                 ForEach(0..<7, id: \.self) { weekday in
                     VStack(alignment: .leading, spacing: 2 * stage.unit) {
                         Text(CalendarYear.weekdayNames[weekday].prefix(3))
                             .font(stage.label(12.5))
                             .foregroundStyle(Color.onLime)
-                        Text("\(review.activeByWeekday[weekday])")
+                        Text("\(counts[weekday])")
                             .font(stage.display(21))
                             .tracking(-0.8 * stage.unit)
+                            .monospacedDigit()
                             .foregroundStyle(Color.ink)
-                            .opacity(Ease.part(time, filled(weekday), filled(weekday) + 0.12))
                     }
                     .fixedSize()
                     .at(24 + CGFloat(weekday) * Self.columnPitch, 556, stage)
@@ -49,7 +50,7 @@ struct YearQuietDayScene: View {
     }
 
     private var stamp: some View {
-        let p = pow(Ease.part(time, 1.6, 1.86), 3)
+        let p = pow(Ease.part(time, 1.95, 2.21), 3)
         return HStack(spacing: 8 * stage.unit) {
             Image(systemName: "checkmark").font(stage.text(14, .heavy)).foregroundStyle(Color.lime)
             Text("Closed as won’t fix").font(stage.text(16, .semibold)).foregroundStyle(.white)
@@ -60,26 +61,44 @@ struct YearQuietDayScene: View {
         .fixedSize()
         .scaleEffect(1.7 - 0.7 * p, anchor: .leading)
         .rotationEffect(.degrees(-7 * (1 - p)))
-        .opacity(time > 1.6 ? min(1, p * 2 + 0.2) : 0)
+        .opacity(time > 1.95 ? min(1, p * 2 + 0.2) : 0)
     }
 
-    private func begins(_ weekday: Int) -> Double { 0.4 + Double(weekday) * 0.13 }
-    private func filled(_ weekday: Int) -> Double { begins(weekday) + Double(review.activeByWeekday[weekday]) * 0.01 }
+    private var drops: YearRamp { YearRamp(count: review.activeDays, start: 0.45, end: 1.7) }
+
+    /// The weekdays you showed up on, January first.
+    private var active: [Int] {
+        review.days.indices.filter { review.days[$0] > 0 }.map(review.calendar.weekday)
+    }
+
+    /// How many have dropped into each column.
+    private var counts: [Int] {
+        active.prefix(drops.arrived(at: time)).reduce(into: Array(repeating: 0, count: 7)) { $0[$1] += 1 }
+    }
 
     private func draw(_ context: inout GraphicsContext) {
         context.enter(stage)
         for weekday in 0..<7 {
-            let x = 24 + CGFloat(weekday) * Self.columnPitch
             let weeks = (0..<review.calendar.dayCount).count { review.calendar.weekday(of: $0) == weekday }
             for week in 0..<weeks {
-                let spot = CGPoint(x: x + CGFloat(week % 4) * 11, y: 532 - CGFloat(week / 4) * 17.2)
+                let spot = spot(weekday, week)
                 context.square(spot.x, spot.y, 9.8, .limeDeep, opacity: 0.6)
-                guard week < review.activeByWeekday[weekday] else { continue }
-                let start = begins(weekday) + Double(week) * 0.01
-                let p = Ease.out(Ease.part(time, start, start + 0.22))
-                if p > 0 { context.square(spot.x, spot.y - 30 * (1 - p), 9.8, .ink, opacity: min(1, p * 1.4)) }
             }
         }
+        let drops = drops
+        var filled = Array(repeating: 0, count: 7)
+        for (index, weekday) in active.enumerated() {
+            let spot = spot(weekday, filled[weekday])
+            filled[weekday] += 1
+            let p = Ease.out(drops.landed(index, at: time))
+            guard p > 0 else { break }
+            context.square(spot.x, spot.y - 30 * (1 - p), 9.8, .ink, opacity: min(1, p * 1.4))
+        }
+    }
+
+    /// Four squares across, from the bottom up.
+    private func spot(_ weekday: Int, _ place: Int) -> CGPoint {
+        CGPoint(x: 24 + CGFloat(weekday) * Self.columnPitch + CGFloat(place % 4) * 11, y: 532 - CGFloat(place / 4) * 17.2)
     }
 }
 

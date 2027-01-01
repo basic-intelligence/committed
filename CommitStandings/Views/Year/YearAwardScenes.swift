@@ -46,8 +46,8 @@ struct YearTrophyScene: View {
     }
 }
 
-/// Your trophy: what it could be for runs past under your face and stops on yours, then the year fills
-/// in with the days that won it. Also the Trophy share image, with `time` left out.
+/// Your trophy: what it could be for runs past under your face and stops on yours, then the year lands
+/// a day at a time, brightest on the days that won it. Also the Trophy share image, with `time` left out.
 struct YearAwardPage: View {
     let review: YearInReview
     let award: YearInReview.Award
@@ -100,18 +100,18 @@ struct YearAwardPage: View {
                 .minimumScaleFactor(0.7)
                 .frame(width: 336 * stage.unit, alignment: .leading)
                 .at(24, top + 347, stage)
-                .opacity(Ease.part(clock, won + 1.9, won + 2.1))
+                .opacity(Ease.part(clock, won + 2.3, won + 2.5))
         }
         .frame(width: YearStage.design.width * stage.unit, height: YearStage.design.height * stage.unit, alignment: .topLeading)
     }
 
-    /// The number counts up as its days fill in.
+    /// The number counts up as the year lands.
     private var headline: (number: String, rest: String) {
-        let value = max(1, Int((Double(award.value) * counted).rounded()))
+        let value = max(1, Int((Double(award.value) * year.progress(at: clock)).rounded()))
         return review.headline(.init(kind: award.kind, value: value, days: award.days))
     }
 
-    private var counted: Double { Ease.inOut(Ease.part(clock, Self.won + 0.45, Self.won + 2)) }
+    private var year: YearRamp { YearRamp(count: review.levels.count, start: Self.won + 0.45, end: Self.won + 2.4) }
 
     private var glow: some View {
         RadialGradient(colors: [Palette.squares[3].color.opacity(0.36), Palette.squares[1].color.opacity(0.3), .clear],
@@ -154,27 +154,23 @@ struct YearAwardPage: View {
 
     private func drawYear(_ context: inout GraphicsContext) {
         let chosen = Set(award.days)
-        let order = Dictionary(uniqueKeysWithValues: award.days.enumerated().map { ($0.element, $0.offset) })
         let size = Self.cellPitch - 2
+        let year = year
+        let waiting = Ease.part(clock, 0.75, 1.05)
         for day in review.levels.indices {
             let x = 24 + Double(day % Self.columns) * Self.cellPitch
             let y = Double(top + Self.gridTop) + Double(day / Self.columns) * Self.cellPitch
-            let waiting = Ease.part(clock, 0.75, 1.05)
             let level = review.levels[day]
             let isChosen = chosen.isEmpty || chosen.contains(day)
             context.square(x, y, size, .raised, opacity: waiting)
-            let place = chosen.isEmpty ? Double(day) / Double(review.levels.count)
-                : Double(order[day] ?? day) / Double(max(1, isChosen ? chosen.count : review.levels.count))
-            let p = Ease.part(counted, place * 0.94, place * 0.94 + 0.06)
-            guard p > 0, level > 0 else { continue }
-            let grow = 1 + 0.35 * (1 - p)
+            guard level > 0 else { continue }
             let color = Color.contributionSquares[isChosen ? max(2, level) : level]
-            context.square(x - size * (grow - 1) / 2, y - size * (grow - 1) / 2, size * grow, color,
-                           opacity: isChosen ? p : p * 0.32)
+            context.square(x, y, size, color, opacity: isChosen ? 1 : 0.32,
+                           landed: year.landed(day, at: clock), flash: year.flash(day, at: clock))
         }
         // One winning day in a whole year needs pointing at.
         if award.kind == .bigDay, let day = award.days.first {
-            let p = Ease.out(Ease.part(clock, Self.won + 1.9, Self.won + 2.3))
+            let p = Ease.out(Ease.part(clock, Self.won + 2.3, Self.won + 2.7))
             let x = 24 + Double(day % Self.columns) * Self.cellPitch
             let y = Double(top + Self.gridTop) + Double(day / Self.columns) * Self.cellPitch
             let out = 3 + (1 - p) * 12

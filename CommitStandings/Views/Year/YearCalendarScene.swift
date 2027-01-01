@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The story's first three chapters, one continuous move: January 1 as a single square, out to the
-/// calendar and down it to your biggest month, out again to the whole year and its total, then your
-/// longest streak lit up, lifted out of the year and stood on end as an uptime chart.
+/// The story's first three chapters, one continuous move: January 1 as a single square, then the days
+/// after it landing one at a time, faster and faster, down to your biggest month; the rest of the year
+/// landing around that month as the total counts up; then your longest streak lit up, lifted out of
+/// the year and stood on end as an uptime chart.
 struct YearCalendarScene: View {
     let review: YearInReview
     let stage: YearStage
@@ -15,7 +16,7 @@ struct YearCalendarScene: View {
     private var streak: Double { timeline.local(.streak, at: time) }
 
     /// When the streak leaves the calendar, seconds into its chapter.
-    private static let lift = 1.5
+    private static let lift = 2.0
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -43,7 +44,7 @@ struct YearCalendarScene: View {
                 firstDay
                     .opacity(1 - Ease.part(days, 2.05, 2.25))
             }
-            if days > 2.5, total < 0.3 {
+            if days > 2.4, total < 0.3 {
                 rollingMonth.leaves(total, at: 0)
                 biggestMonth.leaves(total, at: 0)
             }
@@ -94,9 +95,9 @@ struct YearCalendarScene: View {
         .arrives(days, at: 0, over: 0.12, blur: 0)
     }
 
-    /// The month under the header while the calendar scrolls, ending on your biggest.
+    /// The month the squares have reached, ending on your biggest.
     @ViewBuilder private var rollingMonth: some View {
-        Text(CalendarYear.monthName(Self.month(atRow: row, in: review)))
+        Text(CalendarYear.monthName(Self.month(at: days, in: review)))
             .font(stage.display(60))
             .tracking(-2 * stage.unit)
             .foregroundStyle(Color.lime)
@@ -104,7 +105,7 @@ struct YearCalendarScene: View {
             .fixedSize()
             .contentTransition(.identity)
             .at(22, 73, stage)
-            .opacity(Ease.part(days, 2.75, 2.9))
+            .opacity(Ease.part(days, 2.4, 2.55))
     }
 
     private var biggestMonth: some View {
@@ -139,8 +140,8 @@ struct YearCalendarScene: View {
     }
 
     private var yearTotal: some View {
-        let start = Double(review.bestMonth?.total ?? 0)
-        let count = Int(Ease.mix(start, Double(review.total), Ease.inOut(Ease.part(total, 0.2, 1.8))).rounded())
+        let count = Self.count(at: total, in: review)
+        let rest = Self.rest(in: review)
         return ZStack(alignment: .topLeading) {
             Text(count.formatted())
                 .font(stage.display(90))
@@ -163,15 +164,15 @@ struct YearCalendarScene: View {
                     .textCase(.uppercase)
                     .foregroundStyle(Color.muted)
                     .at(origin.x, origin.y - 17, stage)
-                    .opacity(Ease.part(total, 1.1 + Double(month) * 0.03, 1.26 + Double(month) * 0.03))
+                    .opacity(labelled(month, rest))
             }
         }
         .arrives(total, at: 0.12, over: 0.2)
     }
 
     private func streakLabel(_ run: YearInReview.Streak) -> some View {
-        let count = max(1, Int((Double(run.length) * Ease.part(streak, 0.1, 1)).rounded()))
-        let beat = Ease.part(streak, 1, 1.12) * (1 - Ease.part(streak, 1.12, 1.42))
+        let count = max(1, Self.lighting(run).arrived(at: streak))
+        let beat = Ease.part(streak, 1.5, 1.62) * (1 - Ease.part(streak, 1.62, 1.92))
         return HStack(spacing: 8 * stage.unit) {
             YearFlame().fill(Color.lime, style: FillStyle(eoFill: true))
                 .frame(width: 32 * stage.unit, height: 32 * stage.unit)
@@ -233,17 +234,51 @@ struct YearCalendarScene: View {
         return Double((review.calendar.monthStarts[month] + review.calendar.firstWeekday) / 7)
     }
 
-    /// The month to name with `row` at the top, no later than your biggest. It's the month of the
-    /// row's last square: a month can begin on any day of its first week, even the last.
-    static func month(atRow row: Double, in review: YearInReview) -> Int {
-        let last = Int((row * 7).rounded()) + 6 - review.calendar.firstWeekday
-        let month = review.calendar.month(of: min(max(last, 0), review.calendar.dayCount - 1))
-        return min(month, review.bestMonth?.month ?? 0)
+    /// The days landing one at a time, January 1 to the end of your biggest month.
+    static func opening(in review: YearInReview) -> YearRamp {
+        YearRamp(count: biggestMonth(in: review).upperBound, start: 2.05, end: 4.95)
+    }
+
+    /// The rest of the year landing around your biggest month.
+    static func rest(in review: YearInReview) -> YearRamp {
+        YearRamp(count: review.calendar.dayCount - biggestMonth(in: review).count, start: 0.4, end: 2.2)
+    }
+
+    /// The days of your streak lighting up.
+    private static func lighting(_ run: YearInReview.Streak) -> YearRamp {
+        YearRamp(count: run.length, start: 0.1, end: 1.45)
+    }
+
+    private static func biggestMonth(in review: YearInReview) -> Range<Int> {
+        review.calendar.days(inMonth: review.bestMonth?.month ?? 0)
+    }
+
+    /// The month of the last square to land, `time` seconds into the first chapter.
+    static func month(at time: Double, in review: YearInReview) -> Int {
+        review.calendar.month(of: max(0, opening(in: review).arrived(at: time) - 1))
+    }
+
+    /// The total `time` seconds into its chapter: your biggest month, and every day that has landed since.
+    static func count(at time: Double, in review: YearInReview) -> Int {
+        let month = biggestMonth(in: review)
+        let landed = rest(in: review).arrived(at: time)
+        let before = min(landed, month.lowerBound)
+        return review.days[month].reduce(0, +) + review.days[..<before].reduce(0, +)
+            + review.days[month.upperBound..<(month.upperBound + landed - before)].reduce(0, +)
+    }
+
+    /// A month's name arrives with its first square.
+    private func labelled(_ month: Int, _ rest: YearRamp) -> Double {
+        let biggest = Self.biggestMonth(in: review)
+        let first = review.calendar.monthStarts[month]
+        let start = first == biggest.lowerBound ? 0.7 : rest.arrival(first < biggest.lowerBound ? first : first - biggest.count)
+        return Ease.part(total, start, start + 0.16)
     }
 
     private var targetRow: Double { Self.targetRow(in: review) }
 
-    private var row: Double { targetRow * Ease.inOut(Ease.part(days, 3.2, 5)) }
+    /// The calendar follows the squares down, keeping the newest one in view.
+    private var row: Double { targetRow * pow(Self.opening(in: review).progress(at: days), 1.25) }
 
     private static let near = (pitch: 280.0, cell: 262.0)
     private static let far = (pitch: 48.9, cell: 42.6)
@@ -261,19 +296,20 @@ struct YearCalendarScene: View {
         context.enter(stage)
         let bounds = stage.bounds
         let (near, far) = (Self.near, Self.far)
-        let zoom = Ease.inOut(Ease.part(days, 2, 3.3))
+        let zoom = Ease.inOut(Ease.part(days, 2, 3))
         let pitch = exp(Ease.mix(log(near.pitch), log(far.pitch), zoom))
         let cell = pitch * Ease.mix(near.cell / near.pitch, far.cell / far.pitch, zoom)
         let closeness = (pitch - far.pitch) / (near.pitch - far.pitch)
         let x0 = Ease.mix(24 + Double(lead) * far.pitch, 24, closeness)
         let y0 = Ease.mix(Self.calendarTop, 268, closeness)
         let row = row
-        let month = review.bestMonth.map { review.calendar.days(inMonth: $0.month) }
-        let best = review.bestMonth?.month ?? 0
+        let month = Self.biggestMonth(in: review)
+        let (opening, rest) = (Self.opening(in: review), Self.rest(in: review))
         let focus = Ease.part(days, 4.75, 5.15)
         let dimmed = Ease.inOut(Ease.part(streak, 0, 0.3))
         let gone = 1 - Ease.part(streak, Self.lift - 0.05, Self.lift + 0.2)
         let run = review.streak
+        let lighting = run.map(Self.lighting)
         let squares = Color.contributionSquares
 
         for day in review.days.indices {
@@ -284,16 +320,29 @@ struct YearCalendarScene: View {
             var x = x0 + (column - Double(lead)) * pitch
             var y = y0 + (Double(index / 7) - row) * pitch
             var size = cell
-            var alpha = month.map { $0.contains(day) } ?? true ? 1 : Ease.mix(1, 0.24, focus)
+            var alpha = month.contains(day) ? 1 : Ease.mix(1, 0.24, focus)
+            let level = review.levels[day]
+            var landed = day == 0 ? 1 : day < month.upperBound ? opening.landed(day, at: days) : 0
+            // Lime as it lands; a day off stays dark.
+            var flash = day == 0 || level == 0 ? 0 : opening.flash(day, at: days)
             if total > 0 {
                 let target = YearGrid.position(of: day, in: review.calendar)
-                let delay = 0.1 + Double(abs(review.calendar.month(of: day) - best)) * 0.045 + column * 0.012
-                let p = Ease.inOut(Ease.part(total, delay, delay + 0.95))
-                let from = min(max(y, Double(bounds.minY) - 60), Double(bounds.maxY) + 60)
-                x = Ease.mix(x, target.x, p)
-                y = Ease.mix(from, target.y, p) - sin(p * .pi) * 18
-                size = Ease.mix(cell, YearGrid.cell, p)
-                alpha = Ease.mix(alpha, 1, p)
+                if month.contains(day) {
+                    // Your biggest month shrinks into its place in the year.
+                    let p = Ease.inOut(Ease.part(total, 0.02 + column * 0.012, 0.82 + column * 0.012))
+                    x = Ease.mix(x, target.x, p)
+                    y = Ease.mix(y, target.y, p) - sin(p * .pi) * 18
+                    size = Ease.mix(cell, YearGrid.cell, p)
+                } else {
+                    // The days around it in the calendar fade, and the rest of the year lands.
+                    if total < 0.2, landed > 0, y < bounds.maxY, y + size > bounds.minY {
+                        context.square(x, y, size, squares[level], opacity: alpha * (1 - Ease.part(total, 0, 0.2)))
+                    }
+                    (x, y, size, alpha) = (target.x, target.y, YearGrid.cell, 1)
+                    let place = day < month.lowerBound ? day : day - month.count
+                    landed = rest.landed(place, at: total)
+                    flash = level == 0 ? 0 : rest.flash(place, at: total)
+                }
             }
             if !inRun { alpha *= Ease.mix(1, 0.22, dimmed) * gone }
             if day == 0, days < 1 {
@@ -301,19 +350,17 @@ struct YearCalendarScene: View {
                 x += (1 - p) * size / 2
                 y += (1 - p) * size / 2
                 size *= p
-            } else if days < 1.2, index < 14 {
-                alpha *= Ease.out(Ease.part(days, 0.35 + 0.08 * column, 0.8 + 0.08 * column))
             }
             guard y < bounds.maxY + 2, y + size > bounds.minY - 2, x < bounds.maxX + 2 else { continue }
-            let color = squares[review.levels[day]]
+            let color = squares[level]
             guard inRun, let run, streak > 0 else {
-                context.square(x, y, size, color, opacity: alpha)
+                context.square(x, y, size, color, opacity: alpha, landed: landed, flash: flash)
                 continue
             }
-            // The streak lights up day by day, lifts out of the year and becomes the chart.
+            // The streak lights up a day at a time, lifts out of the year and becomes the chart.
             let j = Double(day - run.first)
             let spread = j / Double(run.length)
-            let lit = Ease.part(streak, 0.1 + spread * 0.82, 0.22 + spread * 0.82)
+            let lit = lighting?.landed(day - run.first, at: streak) ?? 1
             let p = Ease.inOut(Ease.part(streak, Self.lift + spread * 0.33, Self.lift + 0.62 + spread * 0.33))
             let barPitch = 336 / Double(run.length)
             let barWidth = min(barPitch * 0.72, 14)
@@ -329,7 +376,7 @@ struct YearCalendarScene: View {
                               cornerRadius: min(width * 0.45, Ease.mix(1.2, 2.8, p))), with: .color(.lime))
         }
 
-        // The calendar slides under the header, and fades out below your biggest month.
+        // The calendar slides under the header.
         let header = Ease.inOut(Ease.part(days, 2.5, 3.2)) * (1 - Ease.part(streak, Self.lift, Self.lift + 0.1))
         if header > 0 {
             let height = Ease.mix(286, 232, Ease.inOut(Ease.part(total, 0, 0.8)))
@@ -339,7 +386,6 @@ struct YearCalendarScene: View {
                 Gradient(stops: [.init(color: .ink, location: 0), .init(color: .ink, location: 0.9), .init(color: .ink.opacity(0), location: 1)]),
                 startPoint: CGPoint(x: 0, y: area.minY), endPoint: CGPoint(x: 0, y: area.maxY)
             ))
-            fade(&context, from: monthBottom - 18, opacity: header * focus * (1 - Ease.part(total, 0, 0.3)))
         }
         // Around your biggest day, when it's in this month or the month's own.
         let ring = Ease.out(Ease.part(days, 5.6, 5.95)) * (1 - Ease.part(total, -0.15, 0.05))
@@ -351,16 +397,5 @@ struct YearCalendarScene: View {
             context.opacity = ring
             context.stroke(Path(roundedRect: rect, cornerRadius: 11), with: .color(.white), lineWidth: 2.5)
         }
-        // The first week waits in the dark below January 1.
-        if days < 2.6 { fade(&context, from: 540, opacity: 1 - Ease.part(days, 2, 2.5)) }
-    }
-
-    private func fade(_ context: inout GraphicsContext, from y: CGFloat, opacity: Double) {
-        guard opacity > 0 else { return }
-        let bounds = stage.bounds
-        context.opacity = opacity
-        context.fill(Path(CGRect(x: bounds.minX, y: y, width: bounds.width, height: max(0, bounds.maxY - y))),
-                     with: .linearGradient(Gradient(colors: [.ink.opacity(0), .ink]), startPoint: CGPoint(x: 0, y: y),
-                                           endPoint: CGPoint(x: 0, y: y + 36)))
     }
 }
