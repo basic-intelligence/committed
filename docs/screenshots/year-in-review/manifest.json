@@ -1,0 +1,162 @@
+{
+  "device": "iPhone 18 Pro Max Simulator",
+  "os": "iOS 27.2",
+  "notes": "Runtime captures of Debug builds on built-in sample data with the clock at January 2, 2027, scaled down. iPhone: -ScreenshotFixture with -ScreenshotYear, -ScreenshotYearAt or -ScreenshotYearShare. Some were taken from the working tree just before sourceCommit, with the same story code. The open iPhone Duo isn't captured: simctl can't open it (YearInReviewAppTests renders its size). No baseline: the feature is new.",
+  "screenshots": [
+    {
+      "file": "iphone-board-card.png",
+      "caption": "Board in January: the Your 2026 card",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      }
+    },
+    {
+      "file": "iphone-days.png",
+      "caption": "Story: the best month",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      }
+    },
+    {
+      "file": "iphone-total.png",
+      "caption": "Story: total contributions",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      }
+    },
+    {
+      "file": "iphone-streak.png",
+      "caption": "Story: longest streak",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      }
+    },
+    {
+      "file": "iphone-notes.png",
+      "caption": "Story: the year as release notes",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      }
+    },
+    {
+      "file": "iphone-award.png",
+      "caption": "Story: a friend's trophy, with the button to send it",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      }
+    },
+    {
+      "file": "iphone-race.png",
+      "caption": "Story: most contributions",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      }
+    },
+    {
+      "file": "iphone-awards.png",
+      "caption": "Story: everyone's awards",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      }
+    },
+    {
+      "file": "iphone-share-awards.png",
+      "caption": "Share your year, on Awards",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      }
+    },
+    {
+      "file": "iphone-person-view.png",
+      "caption": "Your own person view: the Your 2026 row",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      }
+    },
+    {
+      "file": "iphone-large-text.png",
+      "caption": "Accessibility text size: the year as a page",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      }
+    },
+    {
+      "file": "duo-board-card.png",
+      "caption": "Board in January",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      },
+      "device": "iPhone Duo Simulator, closed"
+    },
+    {
+      "file": "duo-race.png",
+      "caption": "Story: most contributions",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      },
+      "device": "iPhone Duo Simulator, closed"
+    },
+    {
+      "file": "duo-share.png",
+      "caption": "Share your year",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      },
+      "device": "iPhone Duo Simulator, closed"
+    },
+    {
+      "file": "mac-card-dark.png",
+      "caption": "Menu in January, Dark Mode",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      },
+      "device": "Mac Studio, scripts/build-flow-capture.py fixture host",
+      "os": "macOS 27.2"
+    },
+    {
+      "file": "mac-card-light.png",
+      "caption": "Menu in January, Light Mode",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      },
+      "device": "Mac Studio, scripts/build-flow-capture.py fixture host",
+      "os": "macOS 27.2"
+    },
+    {
+      "file": "mac-award.png",
+      "caption": "Story window: a friend's trophy",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      },
+      "device": "Mac Studio, scripts/build-flow-capture.py fixture host",
+      "os": "macOS 27.2"
+    },
+    {
+      "file": "mac-share-awards.png",
+      "caption": "Share your year, on Awards",
+      "capture": {
+        "sourceCommit": "881c763f6e0e9d6216bdff82faf1ddcfb0d90c74",
+        "fixture": true
+      },
+      "device": "Mac Studio, scripts/build-flow-capture.py fixture host",
+      "os": "macOS 27.2"
+    }
+  ]
+}

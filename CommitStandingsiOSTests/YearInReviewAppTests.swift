@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 @testable import CommitStandingsiOS
@@ -72,6 +73,22 @@ struct YearInReviewAppTests {
             #expect(image.size.height * image.scale == 1920)
             Attachment.record(try Data(contentsOf: url), named: "year-\(poster.rawValue).png")
         }
+    }
+
+    /// Open, the iPhone Duo is nearly square: the story keeps its shape in the middle. The
+    /// simulator can't be opened from the command line.
+    @Test(arguments: [17.5, 37, 43.5])
+    func theStoryFitsTheOpenDuo(time: Double) async throws {
+        let model = try await model("2027-01-02T12:00:00Z")
+        await model.years.load()
+        let review = try #require(model.years.review)
+        let size = CGSize(width: 951, height: 669)
+        let stage = YearStage(size: size, top: 52, bottom: 21)
+        let frame = YearStoryFrame(review: review, timeline: YearStoryTimeline(review), stage: stage, time: time)
+            .environment(\.colorScheme, .dark)
+        let image = try #require(ImageRenderer(content: frame).uiImage)
+        #expect(image.size == size)
+        Attachment.record(try #require(image.pngData()), named: "year-open-duo-\(time).png")
     }
 
     /// A build without the licensed recording plays the story silently.
