@@ -45,8 +45,14 @@ struct YearArchive: Codable, Equatable, Sendable {
 
     var year: Int
     var people: [String: Person] = [:]
+    /// People whose page GitHub couldn't load while nearly everyone else's came, and when it was
+    /// last asked for. The year goes on without them until it does.
+    var leftOut: [String: Date]?
     /// Whose card was dismissed from the Board.
     var dismissedBy: String?
+
+    /// Nothing more is needed from `login` to compare everyone else.
+    func isSettled(_ login: String) -> Bool { people[login] != nil || leftOut?[login] != nil }
 }
 
 protocol YearArchivePersistence: Sendable {
@@ -171,21 +177,22 @@ final class YearInReviewStore {
             others: others.compactMap { login in
                 archive.people[login]?.days.map { YearInReview.Person(login: login, days: $0) }
             },
-            everyoneLoaded: others.allSatisfy { archive.people[$0] != nil }
+            everyoneLoaded: others.allSatisfy(archive.isSettled)
         )
         derived = (key, review)
         return review
     }
 
-    /// Everyone on the board has answered, with a year or without one.
+    /// Everyone on the board has answered, with a year or without one, or is left out for now.
     var isComplete: Bool {
         guard let year, let archive, archive.year == year, store.hasSelf else { return false }
-        return store.visibleCompetitors.allSatisfy { archive.people[$0.username] != nil }
+        return store.visibleCompetitors.allSatisfy { archive.isSettled($0.username) }
     }
 
     /// The Board's card: in January, once there's a year worth opening, until you dismiss it.
     var card: YearInReview? {
-        guard isCardSeason, !isLoading, let review, review.total > 0, archive?.dismissedBy != review.login
+        // A recheck behind a finished year doesn't take the card away.
+        guard isCardSeason, !isLoading || isComplete, let review, review.total > 0, archive?.dismissedBy != review.login
         else { return nil }
         return review
     }
@@ -234,18 +241,36 @@ final class YearInReviewStore {
             archive = updated
             wanted.sort()
         }
+        leaveOut(failed: wanted)
         persistence.save(archive)
     }
 
-    /// People on the board without a settled year: never fetched, or fetched before the year's
-    /// last day had settled and more than an hour ago.
+    /// One page GitHub can't load (it times out on some very busy accounts) shouldn't keep the
+    /// awards from everyone else. When at least three in four people answered, whoever didn't is
+    /// left out and asked again in an hour. Any fewer, and it's more likely the connection.
+    private func leaveOut(failed: [String]) {
+        guard var updated = archive, let me = store.selfCompetitor?.username else { return }
+        let board = store.visibleCompetitors.map(\.username)
+        let missing = board.filter { updated.people[$0] == nil }
+        let isFew = !missing.isEmpty && !missing.contains(me) && missing.count * 4 <= board.count
+        let asked = updated.leftOut ?? [:]
+        updated.leftOut = isFew
+            ? Dictionary(uniqueKeysWithValues: missing.map { ($0, failed.contains($0) ? now() : asked[$0] ?? now()) })
+            : nil
+        archive = updated
+    }
+
+    /// People on the board without a settled year: never fetched, left out more than an hour ago,
+    /// or fetched before the year's last day had settled and more than an hour ago.
     private func stale() -> [String] {
         guard let archive else { return [] }
         let now = now()
         let ended = calendar.date(from: DateComponents(year: archive.year + 1, month: 1, day: 1)) ?? now
         let settled = ended.addingTimeInterval(86_400)
         return store.visibleCompetitors.map(\.username).filter { login in
-            guard let person = archive.people[login] else { return true }
+            guard let person = archive.people[login] else {
+                return archive.leftOut?[login].map { now.timeIntervalSince($0) > 3_600 } ?? true
+            }
             // Your own is always worth asking for again: without it there's no year to show.
             if person.days == nil, login == store.selfCompetitor?.username { return true }
             return person.fetchedAt < settled && now.timeIntervalSince(person.fetchedAt) > 3_600

@@ -129,6 +129,59 @@ struct YearInReviewStoreTests {
         #expect(years.review?.race?.rival == "ben")
     }
 
+    /// GitHub can't load one busy person's page, out of four: the rest are still compared.
+    @Test func oneBrokenPageDoesntHoldUpEveryoneElse() async {
+        board.replaceRoster(owner: "me", members: ["ana", "ben", "cleo"])
+        await client.set("cleo", .failure(.network("HTTP 502")))
+        let years = launch()
+        await years.prepare()
+        #expect(years.isComplete)
+        #expect(years.review?.race?.people == 3)
+        #expect(years.card != nil)
+        // It isn't asked for again on every refresh, or after a relaunch, until an hour has passed.
+        await years.prepare()
+        let later = launch()
+        await later.prepare()
+        #expect(later.review?.race?.people == 3)
+        #expect(await client.requests.count { $0 == "cleo" } == 2)
+        clock.now += 3_700
+        await client.set("cleo", .success(9))
+        await later.prepare()
+        #expect(later.review?.race?.people == 4)
+        #expect(later.review?.race?.rival == "ben")
+        #expect(saved.load()?.leftOut == nil)
+    }
+
+    /// Checking a left-out person again keeps the card on the Board.
+    @Test func theCardStaysDuringARecheck() async {
+        board.replaceRoster(owner: "me", members: ["ana", "ben", "cleo"])
+        let everyone = ["me", "ana", "ben"].map { ($0, YearArchive.Person(days: Array(repeating: 1, count: 365), fetchedAt: clock.now)) }
+        saved.save(YearArchive(year: 2026, people: Dictionary(uniqueKeysWithValues: everyone),
+                               leftOut: ["cleo": clock.now - 7_200]))
+        let gate = Gate()
+        let years = YearInReviewStore(store: board, client: gate, persistence: saved,
+                                      now: { [clock] in clock.now }, timeZone: { .gmt })
+        let loading = Task { await years.prepare() }
+        await gate.waitForRequest()
+        #expect(years.isLoading && years.card != nil)
+        await gate.open()
+        await loading.value
+        #expect(years.review?.race?.people == 4)
+    }
+
+    /// Too many missing is more likely the connection: nobody is compared, and it asks again at once.
+    @Test func severalMissingPeopleArentLeftOut() async {
+        board.replaceRoster(owner: "me", members: ["ana", "ben", "cleo"])
+        for login in ["ben", "cleo"] { await client.set(login, .failure(.network("offline"))) }
+        let years = launch()
+        await years.load()
+        #expect(!years.isComplete && years.review?.awards.isEmpty == true)
+        #expect(saved.load()?.leftOut == nil)
+        for login in ["ben", "cleo"] { await client.set(login, .success(3)) }
+        await years.load()
+        #expect(years.review?.race?.people == 4)
+    }
+
     /// GitHub answered with a page that has no calendar on it: ask again, and keep what's saved.
     @Test func anUnreadablePageIsAskedForAgain() async {
         await client.set("ben", .failure(.parseFailed("No day cells found")))

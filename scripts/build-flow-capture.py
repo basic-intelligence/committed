@@ -161,9 +161,11 @@ private struct CaptureCounts: ContributionsFetching {
     }
 }
 
-/// A made-up finished year, in the same proportions as the board's days.
+/// A made-up finished year, in the same proportions as the board's days. `-CaptureYearFailing <login>`
+/// is someone whose page GitHub can't load.
 private struct CaptureYears: YearContributionsFetching {
     func days(in year: Int, for username: String) async -> Result<[Int], ContributionsError> {
+        if username == UserDefaults.standard.string(forKey: "CaptureYearFailing") { return .failure(.network("HTTP 502")) }
         let (perDay, rest) = ["octocat": (6, 6), "hubot": (6, 5), "monalisa": (3, 0), "defunkt": (2, 3), "mojombo": (1, 4)][username] ?? (1, 3)
         return .success((0..<CalendarYear(year).dayCount).map { day in
             let isOff = rest > 0 && day % 7 >= rest && !(240..<281).contains(day)
