@@ -29,13 +29,20 @@
 # .agents/rules/testflight-notes.md requires: plain text, category headings and bullets kept.
 # The script won't upload without them, and prints back what App Store Connect saved.
 #
-# Needs the asc CLI signed in to the Digg Inc. team, and the team API key file for Xcode's
-# cloud signing. Override any of these with environment variables:
+# Needs the asc CLI signed in to the Digg Inc. team, and the team API key file. Xcode signs the
+# upload in Apple's cloud when that key may do so. When it can't, sign with a distribution
+# certificate on this Mac: put its SHA-1 and the two profiles in TESTFLIGHT_SIGNING
+# (docs/distribution.md → Signing on a Mac without cloud signing).
+#
+# Override any of these with environment variables:
 #   ASC_KEY_ID              default: asc's default credential
 #   ASC_ISSUER_ID           default: Digg Inc.'s issuer
 #   ASC_PRIVATE_KEY_PATH    default: ~/.asc/keys/AuthKey_<ASC_KEY_ID>.p8
 #   TESTFLIGHT_GROUPS       default: Friends (external groups to add the build to)
 #   COMMITTED_SOUNDTRACK    default: ~/.config/committed/year-in-review.m4a
+#   TESTFLIGHT_SIGNING      default: ~/.config/committed/testflight-signing.plist, if it exists
+#   TESTFLIGHT_SIGNING_SCOPE
+#                           default: ~/.local/share/apple-session/signing_scope.py, if it exists
 #
 set -euo pipefail
 
@@ -83,6 +90,26 @@ SOUNDTRACK="${COMMITTED_SOUNDTRACK:-${HOME}/.config/committed/year-in-review.m4a
 if (( WITH_SOUNDTRACK )) && [[ ! -s "${SOUNDTRACK}" ]]; then
   echo "error: no soundtrack for the year in review at ${SOUNDTRACK}." >&2
   echo "  Copy it there (docs/distribution.md → TestFlight), or pass --without-soundtrack." >&2
+  exit 1
+fi
+
+# With a distribution certificate on this Mac, its keychain stays locked and off the search list
+# between releases. The scope helper adds it for one command, and fails when it's still locked.
+SIGNING="${TESTFLIGHT_SIGNING:-${HOME}/.config/committed/testflight-signing.plist}"
+SIGNING_SCOPE="${TESTFLIGHT_SIGNING_SCOPE:-${HOME}/.local/share/apple-session/signing_scope.py}"
+if [[ -n "${TESTFLIGHT_SIGNING:-}" && ! -f "${SIGNING}" ]]; then
+  echo "error: no signing settings at ${SIGNING}." >&2
+  exit 1
+fi
+signed() {
+  if [[ -f "${SIGNING}" && -f "${SIGNING_SCOPE}" ]]; then
+    /usr/bin/python3 -IS "${SIGNING_SCOPE}" "$@"
+  else
+    "$@"
+  fi
+}
+if ! signed true; then
+  echo "error: can't sign the upload, so nothing was built." >&2
   exit 1
 fi
 
@@ -137,6 +164,15 @@ cat > "${OUT_DIR}/ExportOptions.plist" <<EOF
 </dict>
 </plist>
 EOF
+if [[ -f "${SIGNING}" ]]; then
+  python3 -I -c '
+import plistlib, sys
+with open(sys.argv[1], "rb") as f: options = plistlib.load(f)
+with open(sys.argv[2], "rb") as f: signing = plistlib.load(f)
+options.update(signingStyle="manual", signingCertificate=signing["signingCertificate"],
+               provisioningProfiles=signing["provisioningProfiles"])
+with open(sys.argv[1], "wb") as f: plistlib.dump(options, f)' "${OUT_DIR}/ExportOptions.plist" "${SIGNING}"
+fi
 
 # Xcode bundles whatever is in this git-ignored folder (CommitStandingsiOS is synchronized), so the
 # recording is there only while this archive builds: a later build in this checkout is silent.
@@ -149,7 +185,7 @@ if (( WITH_SOUNDTRACK )); then
 fi
 
 echo "==> Archiving (log: ${OUT_DIR}/archive.log)"
-xcodebuild archive -project CommitStandings.xcodeproj -scheme CommitStandingsiOS -configuration Release \
+signed xcodebuild archive -project CommitStandings.xcodeproj -scheme CommitStandingsiOS -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "${OUT_DIR}/Committed.xcarchive" \
   -derivedDataPath "${ROOT_DIR}/build/DerivedData-testflight" \
   CURRENT_PROJECT_VERSION="${BUILD}" "${AUTH[@]}" > "${OUT_DIR}/archive.log" 2>&1 \
@@ -163,7 +199,7 @@ fi
 rm -f "${SOUNDTRACK_COPY}"
 
 echo "==> Uploading (log: ${OUT_DIR}/export.log)"
-xcodebuild -exportArchive -archivePath "${OUT_DIR}/Committed.xcarchive" \
+signed xcodebuild -exportArchive -archivePath "${OUT_DIR}/Committed.xcarchive" \
   -exportOptionsPlist "${OUT_DIR}/ExportOptions.plist" -exportPath "${OUT_DIR}/export" \
   "${AUTH[@]}" > "${OUT_DIR}/export.log" 2>&1 \
   || { grep -iE "error" "${OUT_DIR}/export.log" | tail -20 >&2; exit 1; }
