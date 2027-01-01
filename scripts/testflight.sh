@@ -19,6 +19,11 @@
 # Usage:
 #   scripts/testflight.sh --notes-file notes.txt
 #   scripts/testflight.sh --notes-file notes.txt --testflight-only
+#   scripts/testflight.sh --notes-file notes.txt --without-soundtrack
+#
+# The year in review's soundtrack is licensed to one person, so it's not in the repo. The script
+# copies it into the build from COMMITTED_SOUNDTRACK and stops when it isn't there, so a release
+# can't go out silent by accident. --without-soundtrack uploads a build without it.
 #
 # The notes are the build's "What to Test" text, written with the release-notes skill as
 # .agents/rules/testflight-notes.md requires: plain text, category headings and bullets kept.
@@ -30,6 +35,7 @@
 #   ASC_ISSUER_ID           default: Digg Inc.'s issuer
 #   ASC_PRIVATE_KEY_PATH    default: ~/.asc/keys/AuthKey_<ASC_KEY_ID>.p8
 #   TESTFLIGHT_GROUPS       default: Friends (external groups to add the build to)
+#   COMMITTED_SOUNDTRACK    default: ~/.config/committed/year-in-review.m4a
 #
 set -euo pipefail
 
@@ -53,11 +59,13 @@ fi
 
 NOTES_FILE=""
 APP_STORE=1
+WITH_SOUNDTRACK=1
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --notes-file) NOTES_FILE="${2:-}"; shift 2 ;;
     --testflight-only) APP_STORE=0; shift ;;
-    *) echo "error: unknown argument '$1'. Usage: scripts/testflight.sh --notes-file <file> [--testflight-only]" >&2; exit 1 ;;
+    --without-soundtrack) WITH_SOUNDTRACK=0; shift ;;
+    *) echo "error: unknown argument '$1'. Usage: scripts/testflight.sh --notes-file <file> [--testflight-only] [--without-soundtrack]" >&2; exit 1 ;;
   esac
 done
 if [[ -z "${NOTES_FILE}" || ! -s "${NOTES_FILE}" ]]; then
@@ -69,6 +77,21 @@ NOTES="$(cat "${NOTES_FILE}")"
 if (( ${#NOTES} > 4000 )); then
   echo "error: the notes are ${#NOTES} characters; App Store Connect allows 4,000." >&2
   exit 1
+fi
+
+# Xcode bundles whatever is in this git-ignored folder (CommitStandingsiOS is synchronized).
+SOUNDTRACK="${COMMITTED_SOUNDTRACK:-${HOME}/.config/committed/year-in-review.m4a}"
+SOUNDTRACK_DIR="${ROOT_DIR}/CommitStandingsiOS/Soundtrack"
+if (( WITH_SOUNDTRACK )); then
+  if [[ ! -s "${SOUNDTRACK}" ]]; then
+    echo "error: no soundtrack for the year in review at ${SOUNDTRACK}." >&2
+    echo "  Copy it there (docs/distribution.md → TestFlight), or pass --without-soundtrack." >&2
+    exit 1
+  fi
+  mkdir -p "${SOUNDTRACK_DIR}"
+  cp "${SOUNDTRACK}" "${SOUNDTRACK_DIR}/year-in-review.m4a"
+else
+  rm -f "${SOUNDTRACK_DIR}/year-in-review.m4a"
 fi
 
 ASC_KEY_ID="${ASC_KEY_ID:-$(asc auth status --output json | python3 -I -c '
@@ -129,6 +152,12 @@ xcodebuild archive -project CommitStandings.xcodeproj -scheme CommitStandingsiOS
   -derivedDataPath "${ROOT_DIR}/build/DerivedData-testflight" \
   CURRENT_PROJECT_VERSION="${BUILD}" "${AUTH[@]}" > "${OUT_DIR}/archive.log" 2>&1 \
   || { grep -E "error:" "${OUT_DIR}/archive.log" | tail -20 >&2; exit 1; }
+
+if (( WITH_SOUNDTRACK )) \
+  && ! find "${OUT_DIR}/Committed.xcarchive/Products/Applications" -name year-in-review.m4a | grep -q .; then
+  echo "error: the archive has no soundtrack for the year in review." >&2
+  exit 1
+fi
 
 echo "==> Uploading (log: ${OUT_DIR}/export.log)"
 xcodebuild -exportArchive -archivePath "${OUT_DIR}/Committed.xcarchive" \

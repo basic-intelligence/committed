@@ -42,6 +42,8 @@ final class AppModel {
     var selectedPerson: String? {
         didSet { if selectedPerson != requestedChallenge { requestedChallenge = nil } }
     }
+    /// The year in review is open, over the whole app.
+    var isShowingYear = false
     /// The switch in Settings asked for the relay disclosure.
     private var liveRankDisclosureRequested = false
     /// A notification switch asked for the relay notifications sheet.
@@ -92,6 +94,8 @@ final class AppModel {
     var refresh: RefreshCoordinator { services.refresh }
     var auth: AuthModel { services.auth }
     var roster: GitHubRoster { services.roster }
+    /// Your year in review, for the graph on screen.
+    var years: YearInReviewStore { services.years }
 
     /// Where the Sample board is remembered across launches (UserDefaults).
     nonisolated static let sampleBoardKey = "sampleBoard.v1"

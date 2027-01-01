@@ -57,3 +57,6 @@ windows/src-tauri/icons/*
 # Python
 __pycache__/
 *.pyc
+
+# The year in review's soundtrack: licensed to one person, never committed (docs/distribution.md)
+CommitStandingsiOS/Soundtrack/

@@ -35,6 +35,9 @@ struct RootView: View {
             ConnectGitHubView()
                 .environment(model.connectAuth)
         }
+        .fullScreenCover(isPresented: $model.isShowingYear) {
+            YearCover(years: model.years) { model.isShowingYear = false }
+        }
         // What the Committed relay receives, before Live rank first turns on (only with a relay).
         .sheet(isPresented: $model.isShowingLiveRankDisclosure) {
             LiveRankDisclosureView()

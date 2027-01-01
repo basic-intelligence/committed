@@ -4,6 +4,7 @@ struct MenuContentView: View {
     @Environment(StandingsStore.self) private var store
     @Environment(RefreshCoordinator.self) private var refresh
     @Environment(AuthModel.self) private var auth
+    @Environment(YearInReviewStore.self) private var years
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.openWindow) private var openWindow
@@ -94,6 +95,10 @@ struct MenuContentView: View {
         .background(WindowVisibilityObserver(isVisible: $panelVisible))
         .environment(\.motionHostVisible, panelVisible)
         .onExitCommand { showOverflow = false }
+        // In January the year loads behind the board, so its card opens at once.
+        .onChange(of: store.lastUpdated, initial: true) {
+            Task { await years.prepare() }
+        }
         .onChange(of: store.selectedWindow) {
             // Only refresh when the new window's data is actually stale/missing — otherwise
             // toggling between Today/7/30 days flashed "updating…" on every switch. Cached
@@ -122,6 +127,11 @@ struct MenuContentView: View {
         } else {
             VStack(spacing: 0) {
                 RosterStatusView().frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
+                if let review = years.card {
+                    YearCardView(review: review, isCompact: true, watch: { YearInReviewWindow.open(openWindow) },
+                                 dismiss: { years.dismissCard() })
+                        .padding(.bottom, 12)
+                }
                 if store.hasSelf {
                     ContributionWindowPicker()
                         // Equal, roomier breathing room above and below the hero so it doesn't

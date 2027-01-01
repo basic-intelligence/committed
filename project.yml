@@ -96,6 +96,7 @@ targets:
       - path: CommitStandings/Views/PersonViewContent.swift
       - path: CommitStandings/Views/Share
         excludes: [BoardShareWindow.swift]
+      - path: CommitStandings/Views/Year
     dependencies:
       - target: CommitStandingsLiveRank
     settings:

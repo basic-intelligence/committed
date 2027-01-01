@@ -62,8 +62,13 @@ struct PersonScreen: View {
                     WeeklyRecordCard(record: rivalry, login: person.login)
                 }
             } underStats: {
-                if person.isYou, let records {
-                    YourRecordsSection(records: records)
+                if person.isYou {
+                    if let year = model.years.year {
+                        YearRow(year: year, total: model.years.review?.total) { model.isShowingYear = true }
+                    }
+                    if let records {
+                        YourRecordsSection(records: records)
+                    }
                 }
             }
             .padding(16)

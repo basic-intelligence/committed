@@ -41,6 +41,7 @@ app_file.write_text(r'''import SwiftUI
     @State private var updater = AppUpdater(startingUpdater: false)
     @State private var personWindow: PersonWindowModel
     @State private var shareSnapshot: WidgetSnapshot?
+    @State private var years: YearInReviewStore
 
     init() {
         let s = StandingsStore(persistence: InMemoryCompetitorPersistence())
@@ -78,6 +79,8 @@ app_file.write_text(r'''import SwiftUI
         let personWindow = PersonWindowModel(store: s, now: captureNow)
         personWindow.show(UserDefaults.standard.string(forKey: "CapturePerson") ?? "hubot")
         _personWindow = State(initialValue: personWindow)
+        // `-CaptureDate` in a January shows the year in review's card on the Board.
+        _years = State(initialValue: YearInReviewStore(store: s, client: CaptureYears(), now: captureNow))
         _refresh = State(initialValue: RefreshCoordinator(store: s, client: CaptureCounts(), now: captureNow, beforeRefresh: { reason in
             await roster.refresh(force: reason == .manual)
         }))
@@ -96,12 +99,14 @@ app_file.write_text(r'''import SwiftUI
                     initialDay: UserDefaults.standard.string(forKey: "CapturePersonDay").flatMap { Int($0) },
                     scrollAnchor: UserDefaults.standard.bool(forKey: "CapturePersonScrolledToEnd") ? .bottom : .top
                 ).frame(width: PersonWindow.defaultWidth, height: 640)
+                // `-ScreenshotYearAt 37` holds the story there; `-ScreenshotYearShare [awards|notes]` shows its images.
+                case "Year": YearInReviewScreen(years: years) {}.frame(width: 430, height: 764)
                 case "Signed-out popover": MenuContentView(shareSnapshot: $shareSnapshot, updater: updater).environment(signedOut)
                 default: MenuContentView(shareSnapshot: $shareSnapshot, updater: updater)
                 }
             }
             .environment(store).environment(refresh).environment(auth).environment(roster).environment(notifications)
-            .environment(personWindow)
+            .environment(personWindow).environment(years)
             // `-CaptureAppearance dark` captures in Dark Mode.
             .preferredColorScheme(UserDefaults.standard.string(forKey: "CaptureAppearance") == "dark" ? .dark : .light)
             .task { await roster.refresh() }
@@ -116,9 +121,11 @@ app_file.write_text(r'''import SwiftUI
                 Button("Help") { surface = "Help" }.keyboardShortcut("4")
                 Button("Signed-out popover") { surface = "Signed-out popover" }.keyboardShortcut("5")
                 Button("Person") { surface = "Person" }.keyboardShortcut("6")
+                Button("Year") { surface = "Year" }.keyboardShortcut("7")
             }
         }
         BoardShareWindow(snapshot: shareSnapshot)
+        YearInReviewWindow(years: years)
         Window("People", id: FullRankingsWindow.id) {
             FullRankingsView().environment(store).environment(refresh).environment(roster)
         }.defaultSize(width: 420, height: 480).windowResizability(.contentMinSize).windowToolbarStyle(.unifiedCompact)
@@ -151,6 +158,17 @@ private func captureNow() -> Date {
 private struct CaptureCounts: ContributionsFetching {
     func standingCounts(for username: String, window: ContributionWindow, asOf reference: Date) async -> Result<StandingCounts, ContributionsError> {
         .success(captureStanding(username, window: window, asOf: reference))
+    }
+}
+
+/// A made-up finished year, in the same proportions as the board's days.
+private struct CaptureYears: YearContributionsFetching {
+    func days(in year: Int, for username: String) async -> Result<[Int], ContributionsError> {
+        let (perDay, rest) = ["octocat": (6, 6), "hubot": (6, 5), "monalisa": (3, 0), "defunkt": (2, 3), "mojombo": (1, 4)][username] ?? (1, 3)
+        return .success((0..<CalendarYear(year).dayCount).map { day in
+            let isOff = rest > 0 && day % 7 >= rest && !(240..<281).contains(day)
+            return isOff ? 0 : perDay * (1 + day * 7 % 5) / 2 + (day == 262 ? 30 : 0)
+        })
     }
 }
 

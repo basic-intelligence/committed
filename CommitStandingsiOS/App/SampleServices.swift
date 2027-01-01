@@ -79,7 +79,7 @@ enum SampleServices {
     /// the second on, Ari Linden has 2 more today and passes Ezra Q. Streaks: Odile M has contributed
     /// every day of the calendar ("365+"), Ines Volk 47 days, Ari Linden 14, Ezra Q 3, and Bram Ott,
     /// with nothing yesterday or today, none. Extra people have only today, counting down from 39.
-    private actor SampleContributions: ContributionsFetching {
+    private actor SampleContributions: ContributionsFetching, YearContributionsFetching {
         private var rounds: [String: Int] = [:]
         private let trollPerson: String?
         private let countScale: Int
@@ -89,6 +89,11 @@ enum SampleServices {
             self.trollPerson = trollPerson
             self.countScale = countScale
             self.recordDay = recordDay
+        }
+
+        /// The year in review's year. Extra people and the one who never loads have none.
+        func days(in year: Int, for username: String) async -> Result<[Int], ContributionsError> {
+            SampleYear.days(in: year, for: username).map { .success($0) } ?? .failure(.userNotFound)
         }
 
         func standingCounts(for username: String, window: ContributionWindow, asOf reference: Date)
