@@ -15,29 +15,27 @@ struct YearStoryTests {
         func stop() { log.append("stop") }
     }
 
-    private func review(_ you: [Int], _ other: [Int]? = nil) -> YearInReview {
-        YearInReview(year: 2026, you: .init(login: "me", days: you), others: other.map { [.init(login: "ana", days: $0)] } ?? [])
+    private func review(_ days: [Int]) -> YearInReview {
+        YearInReview(year: 2026, login: "me", days: days)
     }
 
-    /// Everything: a streak, a quiet day, someone to race.
-    private var full: YearInReview {
-        review((0..<365).map { $0 % 7 == 3 ? 0 : 2 }, Array(repeating: 1, count: 365))
-    }
+    /// Everything: a streak, a quiet day, a trophy.
+    private var full: YearInReview { review((0..<365).map { $0 % 7 == 3 ? 0 : 2 }) }
 
     // MARK: Running order
 
     @Test func aFullYearPlaysEveryChapterInStepWithTheMusic() {
         let timeline = YearStoryTimeline(full)
         #expect(timeline.entries.map(\.chapter) == YearStoryTimeline.Chapter.allCases)
-        #expect(timeline.duration == 50)
+        #expect(timeline.duration == 38)
         #expect(timeline.entries.allSatisfy { $0.start == $0.music })
         // Whole 2-second bars, so a jump never loses the beat.
         #expect(YearStoryTimeline.lengths.allSatisfy { $0.seconds.truncatingRemainder(dividingBy: 2) == 0 })
     }
 
-    @Test func aYearAloneSkipsTheAwardsAndEndsOnTheNotes() {
+    @Test func aShortYearSkipsWhatItHasNothingToSayAbout() {
         let timeline = YearStoryTimeline(review((0..<365).map { $0 == 5 ? 3 : 0 }))
-        #expect(timeline.entries.map(\.chapter) == [.days, .total, .notes])
+        #expect(timeline.entries.map(\.chapter) == [.days, .total, .notes, .trophy, .award])
         // Without a streak the notes start sooner, over their own bars.
         #expect(timeline.local(.notes, at: 13) == 1)
         #expect(timeline.music(at: 13) == 23)
@@ -61,9 +59,9 @@ struct YearStoryTests {
         #expect(drums.log == ["play 0.0", "play 8.0"])
         player.previous()
         #expect(player.chapter == .days)
-        for _ in 0..<9 { player.next() }
+        for _ in 0..<7 { player.next() }
         #expect(player.isFinished && !player.isPlaying)
-        #expect(drums.log.last == "play 50.0")
+        #expect(drums.log.last == "play 38.0")
         player.play()
         #expect(!player.isPlaying)
         player.replay()
@@ -107,7 +105,7 @@ struct YearStoryTests {
             let text = review.spoken(chapter)
             #expect(!text.isEmpty && !text.contains("nil") && !text.contains("Optional"))
         }
-        #expect(review.spoken(.race).hasPrefix("You won by 261."))
+        #expect(review.spoken(.award) == "You. Steady pace: 313 active days. January 1 to December 31.")
     }
 }
 
@@ -121,27 +119,23 @@ struct YearStoryRenderTests {
         let calendar = CalendarYear(year)
         for month in 0..<12 {
             let days = calendar.days(inMonth: month)
-            let review = YearInReview(year: year, you: Self.person("me", { days.contains($0) ? 20 : 1 }, year: year), others: [])
+            let review = Self.review("me", { days.contains($0) ? 20 : 1 }, year: year)
             #expect(review.bestMonth?.month == month)
             #expect(YearCalendarScene.month(atRow: YearCalendarScene.targetRow(in: review), in: review) == month)
             #expect(YearCalendarScene.month(atRow: 0, in: review) == 0)
         }
     }
 
-    private nonisolated static func person(_ login: String, _ count: (Int) -> Int, year: Int) -> YearInReview.Person {
-        .init(login: login, days: (0..<CalendarYear(year).dayCount).map(count))
+    private nonisolated static func review(_ login: String, _ count: (Int) -> Int, year: Int) -> YearInReview {
+        .init(year: year, login: login, days: (0..<CalendarYear(year).dayCount).map(count))
     }
 
     nonisolated static let reviews: [(String, YearInReview)] = [
-        ("one contribution, alone", YearInReview(year: 2026, you: person("a", { $0 == 364 ? 1 : 0 }, year: 2026), others: [])),
-        ("every day, a leap year, long names", YearInReview(
-            year: 2028, you: person("a-login-of-thirty-nine-characters-long1", { 900 + $0 % 7 * 400 }, year: 2028),
-            others: [person("another-login-of-thirty-nine-character1", { 900 + $0 % 5 * 500 }, year: 2028)])),
-        ("you took nothing", YearInReview(
-            year: 2027, you: person("me", { $0 % 11 == 0 ? 1 : 0 }, year: 2027),
-            others: (0..<30).map { n in person("pal-\(n)", { ($0 + n) % 3 + n }, year: 2027) })),
-        ("only the others' year", YearInReview(
-            year: 2026, you: person("me", { $0 == 0 ? 1 : 0 }, year: 2026), others: [person("ana", { _ in 0 }, year: 2026)])),
+        ("one contribution", review("a", { $0 == 364 ? 1 : 0 }, year: 2026)),
+        ("every day, a leap year, a long name", review("a-login-of-thirty-nine-characters-long1", { 900 + $0 % 7 * 400 }, year: 2028)),
+        ("a strong finish", review("me", { $0 < 181 ? $0 % 3 : 9_000 }, year: 2027)),
+        ("weekends", review("me", { [1, 2].contains($0 % 7) ? 3 : 0 }, year: 2026)),
+        ("every eleventh day", review("me", { $0 % 11 == 0 ? 1 : 0 }, year: 2027)),
     ]
 
     @Test(arguments: reviews.indices)
@@ -154,7 +148,7 @@ struct YearStoryRenderTests {
             let image = try #require(renderer.cgImage)
             #expect(image.width == 195 && image.height == 422)
         }
-        for poster in YearPoster.tabs(for: review) {
+        for poster in YearPoster.allCases {
             #expect(ImageRenderer(content: YearPosterView(review: review, poster: poster, width: 270)).cgImage?.width == 270)
         }
     }

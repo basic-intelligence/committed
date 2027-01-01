@@ -4,24 +4,16 @@ import SwiftUI
 /// app's other share images.
 enum YearPoster: String, CaseIterable, Identifiable, Sendable {
     case year
-    case awards
-    case notes
-    /// The trophy the story handed out, for its winner.
     case trophy
+    case notes
 
     var id: String { rawValue }
-
-    /// The share screen's tabs, in order. Without anyone to compare there are no awards.
-    static func tabs(for review: YearInReview) -> [YearPoster] {
-        review.awards.isEmpty ? [.year, .notes] : [.year, .awards, .notes]
-    }
 
     var title: String {
         switch self {
         case .year: "Year"
-        case .awards: "Awards"
-        case .notes: "Notes"
         case .trophy: "Trophy"
+        case .notes: "Notes"
         }
     }
 
@@ -30,9 +22,9 @@ enum YearPoster: String, CaseIterable, Identifiable, Sendable {
         case .year:
             "Your \(review.year): \(review.total.formatted()) contributions"
                 + (review.streak.map { ", a \($0.length)-day streak" } ?? "")
-        case .awards: "The \(review.year) awards and who won them"
+        case .trophy:
+            review.award.map { "Your \(review.year) trophy: \($0.kind.title)" } ?? ""
         case .notes: "Your \(review.year) as release notes"
-        case .trophy: review.featuredAward.map { "\($0.winner) won \($0.kind.title)" } ?? ""
         }
     }
 }
@@ -53,10 +45,9 @@ struct YearPosterView: View {
             Group {
                 switch poster {
                 case .year: year(stage)
-                case .awards: YearCabinetPage(review: review, stage: stage, top: 62)
-                case .notes: YearNotesPage(review: review, stage: stage, top: 62)
                 case .trophy:
-                    if let award = review.featuredAward { YearAwardPage(review: review, award: award, stage: stage, top: 56) }
+                    if let award = review.award { YearAwardPage(review: review, award: award, stage: stage, top: 62) }
+                case .notes: YearNotesPage(review: review, stage: stage, top: 62)
                 }
                 footer(stage).at(24, 628, stage)
             }
@@ -125,13 +116,8 @@ struct YearPosterView: View {
 
     private func footer(_ stage: YearStage) -> some View {
         HStack(spacing: 8 * stage.unit) {
-            if poster == .awards || poster == .trophy {
-                TrophyGlyph().fill(Color.lime).frame(width: 20 * stage.unit, height: 20 * stage.unit)
-                Text("Committed").font(stage.text(17, .bold))
-            } else {
-                YearFace(login: review.login, size: 26 * stage.unit)
-                Text("@\(review.login)").font(stage.text(15, .semibold))
-            }
+            YearFace(login: review.login, size: 26 * stage.unit)
+            Text("@\(review.login)").font(stage.text(15, .semibold))
             Spacer(minLength: 8)
             Text("gitcommitted.app")
                 .font(stage.label(11.5))

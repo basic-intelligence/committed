@@ -249,7 +249,7 @@ struct BoardLeaderboard: View {
         #if DEBUG
         .task {
             guard ScreenshotFixture.opensYear else { return }
-            while !model.years.isComplete, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
+            while model.years.review == nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
             model.isShowingYear = true
         }
         #endif

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Your year in review, start to finish: it loads whatever isn't saved yet, plays the story, and
+/// Your year in review, start to finish: it loads your year if it isn't saved yet, plays the story, and
 /// ends on the share screen. The iPhone shows it full screen; the Mac in its own window.
 struct YearInReviewScreen: View {
     let years: YearInReviewStore
@@ -23,7 +23,6 @@ struct YearInReviewScreen: View {
     private struct Opened {
         let review: YearInReview
         let player: YearStoryPlayer
-        let trophy: URL?
     }
 
     private enum Shown: Equatable { case loading, unavailable, quiet, story, share, reader }
@@ -48,7 +47,7 @@ struct YearInReviewScreen: View {
                 if let opened { YearReaderView(review: opened.review, faces: faces, close: close) }
             case .story:
                 if let opened {
-                    YearStoryView(review: opened.review, player: opened.player, faces: faces, trophy: opened.trophy,
+                    YearStoryView(review: opened.review, player: opened.player, faces: faces,
                                   isMuted: $isMuted, hasSound: soundtrack != nil, close: close)
                         .transition(.opacity)
                 }
@@ -91,7 +90,7 @@ struct YearInReviewScreen: View {
 
     private func open() async {
         attemptFinished = false
-        if years.isComplete {
+        if years.review != nil {
             // A year fetched in its first hours catches up for next time.
             Task { await years.load() }
         } else {
@@ -104,10 +103,10 @@ struct YearInReviewScreen: View {
             attemptFinished = true
             return
         }
-        // Faces first, but never for long: initials stand in for any that are late.
+        // Your face first, but never for long: initials stand in when it's late.
         facesReady = false
         Task {
-            await YearFaces.load(review.faces, saved: savedAvatars, fromGitHub: loadsGitHubAvatars) { faces = $0 }
+            await YearFaces.load([review.login], saved: savedAvatars, fromGitHub: loadsGitHubAvatars) { faces = $0 }
             facesReady = true
         }
         let deadline = ContinuousClock.now + .seconds(2.5)
@@ -118,8 +117,7 @@ struct YearInReviewScreen: View {
         isMuted = soundtrack?.isMuted ?? true
         let player = YearStoryPlayer(timeline: YearStoryTimeline(review), soundtrack: voiceOver ? nil : soundtrack)
         player.advances = !voiceOver
-        let trophy = review.featuredAward == nil ? nil : try? YearPosterRenderer.file(.trophy, of: review, faces: faces)
-        opened = Opened(review: review, player: player, trophy: trophy)
+        opened = Opened(review: review, player: player)
         if shown == .story {
             #if DEBUG
             if let time = YearStoryDebug.holdsAt { player.hold(at: time); return }
@@ -163,7 +161,7 @@ struct YearInReviewScreen: View {
     }
 }
 
-/// While the years arrive: one square of the calendar, breathing.
+/// While the year arrives: one square of the calendar, breathing.
 private struct YearLoadingView: View {
     let year: Int?
     let close: () -> Void
@@ -200,7 +198,7 @@ private struct YearLoadingView: View {
 
 #if DEBUG
 /// Debug builds only: `-ScreenshotYearAt <seconds>` holds the story at a moment, and
-/// `-ScreenshotYearShare [awards|notes]` opens it on the share screen, on that image.
+/// `-ScreenshotYearShare [trophy|notes]` opens it on the share screen, on that image.
 enum YearStoryDebug {
     private static let arguments = ProcessInfo.processInfo.arguments
 

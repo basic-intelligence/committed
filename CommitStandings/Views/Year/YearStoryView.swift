@@ -37,26 +37,14 @@ struct YearStoryFrame: View {
                                fill: timeline.contains(.trophy) ? (ends(.notes) ?? 6) - 0.62 : nil)
                     .slides(local(.notes), in: 0, out: nil, stage: stage)
             }
-            if let award = review.featuredAward, isOn(.award) {
+            if let award = review.award, isOn(.award) {
                 YearAwardPage(review: review, award: award, stage: stage, time: local(.award))
                     .offset(x: stage.origin.x, y: stage.origin.y)
                     .frame(width: stage.size.width, height: stage.size.height, alignment: .topLeading)
                     .background(Color.ink)
-                    .slides(local(.award), in: nil, out: ends(.award), stage: stage)
             }
             if local(.trophy) >= 0, local(.trophy) < YearTrophyScene.gone {
                 YearTrophyScene(review: review, stage: stage, time: local(.trophy))
-            }
-            if local(.cabinet) >= 0 {
-                YearCabinetPage(review: review, stage: stage, time: local(.cabinet))
-                    .offset(x: stage.origin.x, y: stage.origin.y)
-                    .frame(width: stage.size.width, height: stage.size.height, alignment: .topLeading)
-                    .background(Color.ink)
-            }
-            if let race = review.race, isOn(.race, lingers: 0.8) {
-                YearRaceScene(review: review, race: race, stage: stage, time: local(.race))
-                    .modifier(FoldAway(time: local(.cabinet), into: foldTarget, stage: stage))
-                    .slides(local(.race), in: 0, out: nil, stage: stage)
             }
         }
         .frame(width: stage.size.width, height: stage.size.height, alignment: .topLeading)
@@ -71,43 +59,6 @@ struct YearStoryFrame: View {
     private var afterCalendar: Double? {
         timeline.entries.first { ![.days, .total, .streak].contains($0.chapter) }?.start
     }
-
-    /// Your own tile in the cabinet, when you took the most contributions.
-    private var foldTarget: CGRect? {
-        guard review.awards.first?.isYou == true else { return nil }
-        let origin = YearCabinetPage.tileOrigin(0, top: 24)
-        let unit = stage.unit
-        return CGRect(x: stage.origin.x + origin.x * unit, y: stage.origin.y + origin.y * unit,
-                      width: YearCabinetPage.tile.width * unit, height: YearCabinetPage.tile.height * unit)
-    }
-
-    /// The race page closes down onto your tile, or leaves upward when the trophy went elsewhere.
-    private struct FoldAway: ViewModifier {
-        let time: Double
-        let into: CGRect?
-        let stage: YearStage
-
-        func body(content: Content) -> some View {
-            if time < 0 {
-                content
-            } else if let into {
-                let p = Ease.inOutHard(Ease.part(time, 0, 0.7))
-                let rect = CGRect(x: into.minX * p, y: into.minY * p,
-                                  width: Ease.mix(stage.size.width, into.width, p),
-                                  height: Ease.mix(stage.size.height, into.height, p))
-                content
-                    .overlay(Color.lime.opacity(Ease.part(time, 0, 0.2)))
-                    .mask(alignment: .topLeading) {
-                        RoundedRectangle(cornerRadius: 14 * stage.unit * p)
-                            .frame(width: rect.width, height: rect.height)
-                            .offset(x: rect.minX, y: rect.minY)
-                    }
-                    .opacity(1 - Ease.part(time, 0.66, 0.8))
-            } else {
-                content.offset(y: -Ease.slide(Ease.part(time, 0, 0.6)) * stage.size.height)
-            }
-        }
-    }
 }
 
 /// The story as you watch it: full screen, moving on by itself. Tap the right side to skip ahead
@@ -117,8 +68,6 @@ struct YearStoryView: View {
     let review: YearInReview
     let player: YearStoryPlayer
     let faces: YearFaces
-    /// The winner's trophy, ready to send. nil when it couldn't be drawn.
-    let trophy: URL?
     @Binding var isMuted: Bool
     let hasSound: Bool
     let close: () -> Void
@@ -126,7 +75,6 @@ struct YearStoryView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var isPressing = false
     @State private var pressedAt: Date?
-    @State private var isSending = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -148,7 +96,6 @@ struct YearStoryView: View {
                             if direction == .increment { player.next() } else { player.previous() }
                         }
                     touches(width: full.width)
-                    sendButton(stage, time: player.timeline.local(.award, at: time))
                 }
             }
             .animation(reduceMotion ? .easeInOut(duration: 0.35) : nil, value: player.index)
@@ -170,26 +117,14 @@ struct YearStoryView: View {
             if pressing {
                 pressedAt = Date()
                 player.pause()
-            } else if !isSending {
+            } else {
                 // Also when the system takes the touch away, which never ends the gesture.
                 player.play()
             }
         }
-        .onChange(of: isSending) { _, sending in
-            if sending { player.pause() } else { player.play() }
-        }
         .sensoryFeedback(.impact(weight: .medium), trigger: player.index) { _, index in
-            player.timeline.entries[index].chapter == .award || player.timeline.entries[index].chapter == .race
+            player.timeline.entries[index].chapter == .award
         }
-        #if os(iOS)
-        .sheet(isPresented: $isSending) {
-            if let trophy {
-                ShareActivity(items: [trophy])
-                    .presentationDetents([.medium, .large])
-                    .ignoresSafeArea()
-            }
-        }
-        #endif
         .focusable()
         .focusEffectDisabled()
         .onKeyPress(.rightArrow) { player.next(); return .handled }
@@ -228,7 +163,7 @@ struct YearStoryView: View {
     // MARK: Controls
 
     /// Whether the chapter on screen is lime, so the controls over it turn to ink.
-    private var isOnLime: Bool { [.quietDay, .trophy, .race].contains(player.chapter) }
+    private var isOnLime: Bool { [.quietDay, .trophy].contains(player.chapter) }
 
     private var controls: some View {
         let color = isOnLime ? Color.ink : .white
@@ -280,30 +215,6 @@ struct YearStoryView: View {
         .frame(height: 3)
         .accessibilityHidden(true)
     }
-
-    // MARK: Sending the trophy
-
-    /// Slides in once the winner's days have counted up.
-    @ViewBuilder private func sendButton(_ stage: YearStage, time: Double) -> some View {
-        if let award = review.featuredAward, let trophy, player.chapter == .award, time > 4.5 {
-            let p = Ease.expo(Ease.part(time, 4.5, 5.05))
-            let title = award.isYou ? "Share your trophy" : "Send \(award.winner) the trophy"
-            Group {
-                #if os(iOS)
-                Button(title) { isSending = true }
-                #else
-                // Stops the story so the share menu's button doesn't leave with the chapter.
-                ShareLink(item: trophy) { Text(title) }
-                    .simultaneousGesture(TapGesture().onEnded { player.pause() })
-                #endif
-            }
-            .buttonStyle(YearButtonStyle())
-            .frame(width: 336 * stage.unit)
-            .offset(x: stage.origin.x + 24 * stage.unit,
-                    y: stage.origin.y + 594 * stage.unit + 110 * (1 - p) * stage.unit)
-            .opacity(p)
-        }
-    }
 }
 
 /// The story's main button: ink on lime.
@@ -348,16 +259,9 @@ extension YearInReview {
         case .trophy:
             return "The Committed Awards. And the trophy goes to…"
         case .award:
-            guard let award = featuredAward else { return "" }
+            guard let award else { return "" }
             let line = headline(award)
-            return "\(award.kind.title): \(award.isYou ? "you" : award.winner). \(line.number)\(line.rest) \(detail(award))."
-        case .race:
-            guard let race else { return "" }
-            return [raceHeadline.joined(separator: " "), raceGap, raceStory].compactMap { $0 }.joined(separator: " ")
-                + " \(login) \(race.yourTotal.formatted()), \(race.rival) \(race.rivalTotal.formatted())."
-        case .cabinet:
-            return cabinetHeadline.joined(separator: " ") + " "
-                + awards.map { "\($0.kind.title): \($0.winner), \(caption($0))." }.joined(separator: " ")
+            return "You. \(award.kind.title): \(line.number)\(line.rest) \(detail(award))."
         }
     }
 }

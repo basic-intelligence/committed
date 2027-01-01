@@ -1,23 +1,15 @@
 import Foundation
 
-/// Your year in review: a finished calendar year of your daily Contributions, and how it compared
-/// with the people on your board. Worked out from counts alone (`YearCounts`), with no clock and no
-/// network, so the story, the share images and the tests all read the same numbers.
+/// Your year in review: a finished calendar year of your own daily Contributions, and nobody else's.
+/// Worked out from counts alone, with no clock and no network, so the story, the share images and the
+/// tests all read the same numbers.
 ///
 /// The rules:
 /// - Only the year's own days count, January 1 through December 31.
 /// - A streak is 2 days or more. When several runs, days or months share a best, the earliest holds
 ///   it, as in Your records.
-/// - Against other people, a tie counts for you, then for whoever comes first on the board.
-/// - Nothing is compared until everyone on the board has answered (`everyoneLoaded`): a missing
-///   person could be the one who won.
+/// - Everyone with a contribution wins one trophy, for what stood out in their own year (`AwardKind`).
 struct YearInReview: Equatable, Sendable {
-    /// One person's year: a count for each day, January 1 first.
-    struct Person: Equatable, Sendable {
-        let login: String
-        let days: [Int]
-    }
-
     struct Streak: Equatable, Sendable {
         let first: Int
         let last: Int
@@ -48,46 +40,24 @@ struct YearInReview: Equatable, Sendable {
         let of: Int
     }
 
-    /// You and the person nearest you in the year's totals: whoever came second if you won, or the
-    /// one just ahead of you.
-    struct Race: Equatable, Sendable {
-        let rank: Int
-        let people: Int
-        let rival: String
-        let yourTotal: Int
-        let rivalTotal: Int
-        /// Running totals, one per day.
-        let yours: [Int]
-        let theirs: [Int]
-        let story: PersonSummary.Story
-
-        var gap: Int { abs(yourTotal - rivalTotal) }
-        var youWon: Bool { rank == 1 }
-    }
-
-    /// Someone you passed during the year and stayed ahead of.
-    struct Fixed: Equatable, Sendable {
-        let login: String
-        let day: Int
-    }
-
+    /// What the trophy is for. The first of these your year reaches wins it.
     enum AwardKind: String, CaseIterable, Sendable {
-        case mostContributions, longestStreak, biggestDay, weekendShipper, strongestFinish, steadiestPace
+        /// 30% or more of your contributions on Saturdays and Sundays; two days in seven are 29%.
+        case weekendShipper
+        /// July to December at least half again as busy as January to June.
+        case strongFinish
+        /// A contribution on at least four days in five.
+        case steadyPace
+        /// Your biggest day, which every year has.
+        case bigDay
     }
 
-    struct Award: Equatable, Sendable, Identifiable {
+    struct Award: Equatable, Sendable {
         let kind: AwardKind
-        let winner: String
-        let isYou: Bool
         /// The winning number: a count, days, or a whole percentage.
         let value: Int
-        /// The winner's days it's about, for the squares: their streak, their biggest day, their
-        /// weekends. Empty when it's the whole year.
+        /// The days it's about, for the squares. Empty when it's the whole year.
         let days: [Int]
-        /// The winner's square brightness for each day, 0 to 4.
-        let levels: [Int]
-
-        var id: AwardKind { kind }
     }
 
     let calendar: CalendarYear
@@ -104,37 +74,24 @@ struct YearInReview: Equatable, Sendable {
     let activeByWeekday: [Int]
     /// nil for a short or a perfect year, where no weekday stands out.
     let quietDay: QuietDay?
-    let race: Race?
-    let fixed: Fixed?
-    let awards: [Award]
-    /// Everyone the awards compared, by total, the most first.
-    let contenders: [String]
+    /// nil only for a year with nothing in it.
+    let award: Award?
 
     var year: Int { calendar.year }
 
-    /// The award the story reveals: someone else's, the longest streak for choice. Yours when you
-    /// took them all.
-    var featuredAward: Award? {
-        let order: [AwardKind] = [.longestStreak, .biggestDay, .steadiestPace, .weekendShipper, .strongestFinish,
-                                  .mostContributions]
-        let ranked = order.compactMap { kind in awards.first { $0.kind == kind } }
-        return ranked.first { !$0.isYou } ?? ranked.first
-    }
-
     /// The days a year needs before its quietest weekday says anything.
     static let minimumDaysForQuietDay = 60
-    /// The contributions someone needs before a percentage of them wins an award.
+    /// The contributions a year needs before a percentage of them wins the trophy.
     static let minimumForShares = 100
 
     // MARK: Derivation
 
-    /// `you` and everyone else on the board, in the board's own order. `everyoneLoaded` is false
-    /// while somebody's year couldn't be fetched, which leaves out everything that compares people.
-    init(year: Int, you: Person, others: [Person], everyoneLoaded: Bool = true) {
+    /// `days` is a count for each day of `year`, January 1 first.
+    init(year: Int, login: String, days: [Int]) {
         let calendar = CalendarYear(year)
-        let days = Self.fitted(you.days, to: calendar)
+        let days = Self.fitted(days, to: calendar)
         self.calendar = calendar
-        login = you.login
+        self.login = login
         self.days = days
         levels = Self.levels(days)
         total = days.reduce(0, +)
@@ -157,24 +114,7 @@ struct YearInReview: Equatable, Sendable {
         let quietest = (0..<7).min { (active[$0], counts[$0], -$0) < (active[$1], counts[$1], -$1) } ?? 6
         quietDay = activeDays >= Self.minimumDaysForQuietDay && active[quietest] < all[quietest]
             ? QuietDay(weekday: quietest, active: active[quietest], of: all[quietest]) : nil
-
-        let rivals = everyoneLoaded
-            ? others.map { Person(login: $0.login, days: Self.fitted($0.days, to: calendar)) } : []
-        guard !rivals.isEmpty, total > 0 else {
-            race = nil
-            fixed = nil
-            awards = []
-            contenders = []
-            return
-        }
-        let everyone = [Person(login: you.login, days: days)] + rivals
-        let ranked = everyone.enumerated()
-            .map { (index: $0.offset, person: $0.element, total: $0.element.days.reduce(0, +)) }
-            .sorted { ($1.total, $0.index) < ($0.total, $1.index) }
-        contenders = ranked.map(\.person.login)
-        race = Self.race(ranked.map { ($0.person, $0.total) }, you: you.login)
-        fixed = Self.fixed(you: days, rivals: rivals)
-        awards = AwardKind.allCases.compactMap { Self.award($0, among: everyone, in: calendar) }
+        award = Self.award(days, in: calendar)
     }
 
     /// Exactly the year's days: a short calendar reads 0 to the end.
@@ -233,69 +173,27 @@ struct YearInReview: Equatable, Sendable {
                      isHuge: year >= 200 && Double(most) >= 1.4 * Double(year) / 12)
     }
 
-    private static func race(_ ranked: [(person: Person, total: Int)], you login: String) -> Race? {
-        guard ranked.count > 1, let place = ranked.firstIndex(where: { $0.person.login == login }) else { return nil }
-        let rival = ranked[place == 0 ? 1 : place - 1]
-        let yours = PersonSummary.Race.running(ranked[place].person.days)
-        let theirs = PersonSummary.Race.running(rival.person.days)
-        return Race(rank: place + 1, people: ranked.count, rival: rival.person.login,
-                    yourTotal: ranked[place].total, rivalTotal: rival.total, yours: yours, theirs: theirs,
-                    story: .of(yours: yours, theirs: theirs))
-    }
+    private static func award(_ days: [Int], in calendar: CalendarYear) -> Award? {
+        guard let best = biggestDay(days) else { return nil }
+        let total = days.reduce(0, +)
+        func percent(_ share: Double) -> Int { Int((share * 100).rounded()) }
 
-    /// The latest rival you passed for good, once the year's first two weeks had settled.
-    private static func fixed(you: [Int], rivals: [Person]) -> Fixed? {
-        let yours = PersonSummary.Race.running(you)
-        var latest: Fixed?
-        for rival in rivals {
-            let story = PersonSummary.Story.of(yours: yours, theirs: PersonSummary.Race.running(rival.days))
-            guard case let .passed(.you, day, _) = story, day > 14, day - 1 > (latest?.day ?? -1) else { continue }
-            latest = Fixed(login: rival.login, day: day - 1)
-        }
-        return latest
-    }
+        if total >= minimumForShares {
+            let weekends = days.indices.filter { calendar.weekday(of: $0) >= 5 }
+            let share = Double(weekends.reduce(0) { $0 + days[$1] }) / Double(total)
+            if share >= 0.3 { return Award(kind: .weekendShipper, value: percent(share), days: weekends) }
 
-    private static func award(_ kind: AwardKind, among people: [Person], in calendar: CalendarYear) -> Award? {
-        /// How a person scores, and the whole number shown for it. nil: not in the running.
-        func score(_ days: [Int]) -> (rank: Double, value: Int, days: [Int])? {
-            let total = days.reduce(0, +)
-            guard total > 0 else { return nil }
-            switch kind {
-            case .mostContributions:
-                return (Double(total), total, [])
-            case .longestStreak:
-                guard let streak = longestStreak(days) else { return nil }
-                return (Double(streak.length), streak.length, Array(streak.first...streak.last))
-            case .biggestDay:
-                guard let day = biggestDay(days) else { return nil }
-                return (Double(day.count), day.count, [day.day])
-            case .weekendShipper:
-                guard total >= minimumForShares else { return nil }
-                let weekend = days.indices.filter { calendar.weekday(of: $0) >= 5 }
-                let share = Double(weekend.reduce(0) { $0 + days[$1] }) / Double(total)
-                let percent = Int((share * 100).rounded())
-                return percent > 0 ? (share, percent, weekend) : nil
-            case .strongestFinish:
-                let july = calendar.monthStarts[6]
-                let before = days[..<july].reduce(0, +)
-                guard total >= minimumForShares, before >= minimumForShares / 2 else { return nil }
-                let growth = Double(total - before) / Double(before) - 1
-                let percent = Int((growth * 100).rounded())
-                return percent > 0 ? (growth, percent, Array(july..<days.count)) : nil
-            case .steadiestPace:
-                let active = days.count { $0 > 0 }
-                return (Double(active), active, [])
+            let july = calendar.monthStarts[6]
+            let before = days[..<july].reduce(0, +)
+            let growth = Double(total - before) / Double(max(before, 1)) - 1
+            // From next to nothing, any growth is thousands of percent.
+            if before >= minimumForShares / 2, growth >= 0.5 {
+                return Award(kind: .strongFinish, value: percent(growth), days: Array(july..<days.count))
             }
         }
-        var best: (person: Person, rank: Double, value: Int, days: [Int])?
-        for person in people {
-            guard let score = score(person.days), score.rank > (best?.rank ?? 0) else { continue }
-            best = (person, score.rank, score.value, score.days)
-        }
-        return best.map {
-            Award(kind: kind, winner: $0.person.login, isYou: $0.person.login == people[0].login,
-                  value: $0.value, days: $0.days, levels: levels($0.person.days))
-        }
+        let active = days.count { $0 > 0 }
+        if active * 5 >= days.count * 4 { return Award(kind: .steadyPace, value: active, days: []) }
+        return Award(kind: .bigDay, value: best.count, days: [best.day])
     }
 }
 
@@ -353,10 +251,7 @@ extension YearInReview {
             notes.append(Note(label: "Improved", title: "Best day: \(bestDay.count.formatted())",
                               detail: calendar.longDate(bestDay.day)))
         }
-        if let fixed {
-            notes.append(Note(label: "Fixed", title: "\(fixed.login) being ahead",
-                              detail: "Resolved \(calendar.longDate(fixed.day))"))
-        } else if let bestMonth {
+        if let bestMonth {
             notes.append(Note(label: "Changed", title: "\(CalendarYear.monthName(bestMonth.month)): \(bestMonth.total.formatted())",
                               detail: "Your biggest month"))
         }
@@ -379,106 +274,39 @@ extension YearInReview {
             + "\n\nMade with [Committed](https://gitcommitted.app)\n"
     }
 
-    // MARK: The race
+    // MARK: The trophy
 
-    /// "You won" / "by 12.", "You came" / "3rd of 6.", "You tied" / "for first."
-    var raceHeadline: [String] {
-        guard let race else { return [] }
-        if race.youWon { return race.gap == 0 ? ["You tied", "for first."] : ["You won", "by \(race.gap.formatted())."] }
-        return ["You came", "\(Self.ordinal(race.rank)) of \(race.people)."]
-    }
-
-    /// Who passed whom, and when: "You took the lead on December 28."
-    var raceStory: String? {
-        guard let race else { return nil }
-        func name(_ side: PersonSummary.Side) -> String { side == .you ? "You" : race.rival }
-        func on(_ day: Int) -> String { calendar.longDate(day - 1) }
-        switch race.story {
-        case .level: return "Level all year."
-        case let .led(side): return "\(name(side)) led all year."
-        case let .pulledAhead(side, day): return "\(name(side)) pulled ahead on \(on(day))."
-        case let .passed(side, day, _): return "\(name(side)) took the lead on \(on(day))."
-        case let .caught(side, day): return "\(name(side)) drew level on \(on(day))."
-        }
-    }
-
-    /// "412 behind ezra-q." when you didn't win; the winner's gap is the headline.
-    var raceGap: String? {
-        guard let race, !race.youWon else { return nil }
-        return "\(race.gap.formatted()) behind \(race.rival)."
-    }
-
-    static func ordinal(_ number: Int) -> String {
-        let suffix = switch (number % 100, number % 10) {
-        case (11...13, _): "th"
-        case (_, 1): "st"
-        case (_, 2): "nd"
-        case (_, 3): "rd"
-        default: "th"
-        }
-        return "\(number)\(suffix)"
-    }
-
-    // MARK: Awards
-
-    /// Over the trophy cabinet: how many you took, or that the winners follow.
-    var cabinetHeadline: [String] {
-        let yours = awards.count(where: \.isYou)
-        if yours == awards.count, yours > 1 { return ["You took", "every one."] }
-        switch yours {
-        case 0: return ["And the", "winners are…"]
-        case 1: return ["You took", "one home."]
-        default: return ["You took", "\(yours) home."]
-        }
-    }
-
-    /// Under an award in the cabinet: "163 days", "1,204 on Mar 3".
-    func caption(_ award: Award) -> String {
-        switch award.kind {
-        case .mostContributions: "\(award.value.formatted()) total"
-        case .longestStreak: Self.plural(award.value, "day")
-        case .biggestDay: "\(award.value.formatted()) on \(calendar.shortDate(award.days.first ?? 0))"
-        case .weekendShipper: "\(award.value)% Sat + Sun"
-        case .strongestFinish: "+\(award.value.formatted())% from July"
-        case .steadiestPace: "\(award.value) active days"
-        }
-    }
-
-    /// The award's big line, split around its number: "163 days" / " in a row."
+    /// The trophy's big line, split around its number: "353" / " active days."
     func headline(_ award: Award) -> (number: String, rest: String) {
         switch award.kind {
-        case .mostContributions: ("\(award.value.formatted())", " total.")
-        case .longestStreak: ("\(award.value) days", " in a row.")
-        case .biggestDay: ("\(award.value.formatted())", " in one day.")
         case .weekendShipper: ("\(award.value)%", " on weekends.")
-        case .strongestFinish: ("+\(award.value.formatted())%", " from July.")
-        case .steadiestPace: ("\(award.value)", " active days.")
+        case .strongFinish: ("+\(award.value.formatted())%", " from July.")
+        case .steadyPace: ("\(award.value)", " active days.")
+        case .bigDay: ("\(award.value.formatted())", " in one day.")
         }
     }
 
     /// Under the big line: when, or against what.
     func detail(_ award: Award) -> String {
         switch award.kind {
-        case .longestStreak:
-            guard let first = award.days.first, let last = award.days.last else { return "" }
-            return span(Streak(first: first, last: last))
-        case .biggestDay: return calendar.longDate(award.days.first ?? 0)
-        case .weekendShipper: return "Saturdays and Sundays"
-        case .strongestFinish: return "Compared with January to June"
-        case .mostContributions, .steadiestPace: return "January 1 to December 31"
+        case .weekendShipper: "Saturdays and Sundays"
+        case .strongFinish: "Compared with January to June"
+        case .steadyPace: "January 1 to December 31"
+        case .bigDay: calendar.longDate(award.days.first ?? 0)
         }
     }
 }
 
 extension YearInReview.AwardKind {
-    var title: String {
+    var title: String { words.joined(separator: " ") }
+
+    /// The title's two words, a line each in the story.
+    var words: [String] {
         switch self {
-        case .mostContributions: "Most contributions"
-        case .longestStreak: "Longest streak"
-        case .biggestDay: "Biggest day"
-        case .weekendShipper: "Weekend shipper"
-        case .strongestFinish: "Strongest finish"
-        case .steadiestPace: "Steadiest pace"
+        case .weekendShipper: ["Weekend", "shipper"]
+        case .strongFinish: ["Strong", "finish"]
+        case .steadyPace: ["Steady", "pace"]
+        case .bigDay: ["Big", "day"]
         }
     }
 }

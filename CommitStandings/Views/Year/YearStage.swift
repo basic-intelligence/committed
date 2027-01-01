@@ -214,7 +214,7 @@ extension GraphicsContext {
 
 // MARK: - Faces
 
-/// Everyone's avatar, loaded before the story opens: a frame that's drawn from a clock, and an
+/// Your avatar, loaded before the story opens: a frame that's drawn from a clock, and an
 /// image that's about to be shared, can't wait for the network.
 struct YearFaces {
     var images: [String: CGImage] = [:]
@@ -264,7 +264,7 @@ extension EnvironmentValues {
     @Entry var yearFaces = YearFaces()
 }
 
-/// A face in the story: the loaded avatar, or initials.
+/// Your face in the story: the loaded avatar, or initials.
 struct YearFace: View {
     @Environment(\.yearFaces) private var faces
     let login: String
@@ -281,23 +281,5 @@ struct YearFace: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityHidden(true)
-    }
-}
-
-extension YearInReview {
-    /// Whose faces the story shows: you, the winners, your closest rival, and a few more for the
-    /// draw.
-    var faces: [String] {
-        var logins = [login] + awards.map(\.winner) + [race?.rival].compactMap { $0 } + draw
-        var seen: Set<String> = []
-        logins.removeAll { !seen.insert($0).inserted }
-        return logins
-    }
-
-    /// The faces the award's draw runs through, ending on its winner: up to six people.
-    var draw: [String] {
-        var logins = Array(contenders.prefix(6))
-        if let winner = featuredAward?.winner, !logins.contains(winner) { logins[logins.count - 1] = winner }
-        return logins
     }
 }

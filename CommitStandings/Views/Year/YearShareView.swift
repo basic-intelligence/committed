@@ -4,7 +4,7 @@ import AppKit
 import UniformTypeIdentifiers
 #endif
 
-/// Where the story ends: the year, the awards and the release notes as images to share, and the
+/// Where the story ends: your year, your trophy and your release notes as images to share, and the
 /// notes as Markdown for a README.
 struct YearShareView: View {
     let review: YearInReview
@@ -25,7 +25,6 @@ struct YearShareView: View {
         var id: URL { url }
     }
 
-    private var tabs: [YearPoster] { YearPoster.tabs(for: review) }
     private var shown: YearPoster { poster ?? .year }
 
     var body: some View {
@@ -52,7 +51,7 @@ struct YearShareView: View {
 
             VStack(spacing: 12) {
                 Picker("Image", selection: Binding(get: { shown }, set: { choose($0) })) {
-                    ForEach(tabs) { Text($0.title).tag($0) }
+                    ForEach(YearPoster.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -117,7 +116,7 @@ struct YearShareView: View {
             let width = min(height * YearPosterView.canvas.width / YearPosterView.canvas.height, proxy.size.width - 96)
             ScrollView(.horizontal) {
                 HStack(spacing: 14) {
-                    ForEach(tabs) { tab in
+                    ForEach(YearPoster.allCases) { tab in
                         YearPosterView(review: review, poster: tab, width: width)
                             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                             .overlay {
@@ -150,8 +149,8 @@ struct YearShareView: View {
 
     private var shareTitle: String {
         switch shown {
-        case .year, .trophy: "Share story"
-        case .awards: "Share the awards"
+        case .year: "Share story"
+        case .trophy: "Share your trophy"
         case .notes: "Share the notes"
         }
     }
@@ -250,16 +249,12 @@ struct YearReaderView: View {
                     ForEach(review.notes) { note in
                         entry(note.label, title: note.title, detail: note.detail)
                     }
-                    if let race = review.race {
-                        entry("Most contributions", title: review.raceHeadline.joined(separator: " "),
-                              detail: [review.raceGap, review.raceStory].compactMap { $0 }.joined(separator: " ")
-                                + " \(review.login) \(race.yourTotal.formatted()), \(race.rival) \(race.rivalTotal.formatted()).")
-                    }
-                    ForEach(review.awards.filter { $0.kind != .mostContributions }) { award in
-                        entry(award.kind.title, title: award.winner, detail: review.caption(award))
+                    if let award = review.award {
+                        let line = review.headline(award)
+                        entry("Your trophy", title: award.kind.title, detail: "\(line.number)\(line.rest) \(review.detail(award)).")
                     }
                     VStack(spacing: 10) {
-                        ForEach(YearPoster.tabs(for: review)) { poster in
+                        ForEach(YearPoster.allCases) { poster in
                             shareButton(poster)
                         }
                     }

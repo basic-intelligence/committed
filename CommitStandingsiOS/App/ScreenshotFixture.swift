@@ -39,7 +39,7 @@ import UIKit
 /// (`BoardSnapshot`, written by `RealBoardTests`) instead of the Sample board, with real avatars and
 /// the clock at the snapshot's time,
 /// `-ScreenshotYear` opens the year in review once it has loaded (with `-ScreenshotDate` in a January),
-/// `-ScreenshotYearAt <seconds>` holds its story at that moment, `-ScreenshotYearShare [awards|notes]`
+/// `-ScreenshotYearAt <seconds>` holds its story at that moment, `-ScreenshotYearShare [trophy|notes]`
 /// opens it on the share screen,
 /// and `-RelayDisclosureAccepted` starts with the Committed relay disclosure already accepted (for
 /// builds with `COMMITTED_RELAY_URL`; without it, a relay build shows the disclosure sheet).
@@ -150,7 +150,7 @@ enum ScreenshotFixture {
         ProcessInfo.processInfo.arguments.contains("-ScreenshotShareRecord")
     }
 
-    /// `-ScreenshotYear`: the year in review opens by itself once everyone's year has loaded.
+    /// `-ScreenshotYear`: the year in review opens by itself once your year has loaded.
     static var opensYear: Bool {
         ProcessInfo.processInfo.arguments.contains("-ScreenshotYear")
     }

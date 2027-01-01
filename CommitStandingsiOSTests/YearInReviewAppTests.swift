@@ -24,9 +24,7 @@ struct YearInReviewAppTests {
         #expect(review.year == 2026)
         #expect(review.streak?.length == 41)
         #expect(review.bestDay.map { review.calendar.longDate($0.day) } == "October 14")
-        #expect(review.raceHeadline == ["You won", "by 12."])
-        #expect(review.raceStory == "You took the lead on December 28.")
-        #expect(review.featuredAward?.winner == "odile-m")
+        #expect(review.award?.kind == .strongFinish)
         #expect(YearStoryTimeline(review).entries.map(\.chapter) == YearStoryTimeline.Chapter.allCases)
 
         model.years.dismissCard()
@@ -36,16 +34,12 @@ struct YearInReviewAppTests {
 
     /// The sample year tells the same story whichever year it's asked for.
     @Test(arguments: [2026, 2027, 2028, 2031])
-    func theSampleYearHoldsInAnyYear(year: Int) throws {
-        let others = SampleServices.people.filter { $0 != SampleServices.owner }
-        let review = YearInReview(
-            year: year, you: .init(login: SampleServices.owner, days: try #require(SampleYear.days(in: year, for: SampleServices.owner))),
-            others: others.map { .init(login: $0, days: SampleYear.days(in: year, for: $0) ?? []) }
-        )
-        #expect(review.raceHeadline == ["You won", "by 12."])
-        #expect(review.raceStory == "You took the lead on December 28.")
+    func theSampleYearHoldsInAnyYear(year: Int) {
+        let review = YearInReview(year: year, login: SampleServices.owner, days: SampleYear.days(in: year))
         #expect(review.streak?.length == 41)
-        #expect(Set(review.awards.map(\.winner)).count > 2)
+        #expect(review.bestMonth?.month == 9 && review.bestMonth?.isHuge == true)
+        #expect(review.quietDayTitle == "Sundays.")
+        #expect(review.award?.kind == .strongFinish)
     }
 
     @Test func nothingShowsBeforeNewYear() async throws {
@@ -54,13 +48,6 @@ struct YearInReviewAppTests {
         await model.years.prepare()
         #expect(model.years.year == nil)
         #expect(model.years.card == nil)
-    }
-
-    @Test func someoneWithoutAYearDoesntHoldUpTheAwards() async throws {
-        let model = try await model("2027-01-02T12:00:00Z", failing: true)
-        await model.years.prepare()
-        #expect(model.years.isComplete)
-        #expect(model.years.review?.awards.count == 6)
     }
 
     @Test func everyImageIsAStoryReadyToShare() async throws {
@@ -78,7 +65,7 @@ struct YearInReviewAppTests {
 
     /// Open, the iPhone Duo is nearly square: the story keeps its shape in the middle. The
     /// simulator can't be opened from the command line.
-    @Test(arguments: [17.5, 37, 43.5])
+    @Test(arguments: [17.5, 27, 37])
     func theStoryFitsTheOpenDuo(time: Double) async throws {
         let model = try await model("2027-01-02T12:00:00Z")
         await model.years.load()
