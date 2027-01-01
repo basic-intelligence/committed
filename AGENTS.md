@@ -67,6 +67,7 @@ public links. Failures post a Mac notification and open an issue here.
 1. **Bump the version.** Edit `CommitStandings/Info.plist`:
    `CFBundleShortVersionString` (e.g. `0.1.44`) **and** `CFBundleVersion` (build number,
    must increment — Sparkle ignores a release whose build number didn't change).
+   Then run `node windows/scripts/sync-version.mjs`: the Windows build stops when its version differs.
    Add the matching public Desktop entry to `CHANGELOG.md` and preview it with `scripts/publish-release.sh --print-notes`.
 2. Land the change on `main` (branch → PR → merge). The active publisher ships it, usually within
    an hour (the Windows build takes about 20 minutes).
