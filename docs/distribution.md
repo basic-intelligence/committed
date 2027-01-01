@@ -298,6 +298,34 @@ relay pushes it through `api.push.apple.com`.
    `wrangler deploy`. Never set `APNS_ORIGIN` on a deployed relay; it's for local development.
 3. Put the deployed URL in `COMMITTED_RELAY_URL` (Release) and upload the build.
 
+### Signing on a Mac without cloud signing
+
+`scripts/testflight.sh` asks Xcode to sign the upload in Apple's cloud, which needs an API key with
+that permission. Without it the archive succeeds and the upload stops with "Cloud signing permission
+error". Sign with a distribution certificate on the Mac instead: save its SHA-1 and an App Store
+profile for the app and for the Live rank extension in `~/.config/committed/testflight-signing.plist`
+(or the path in `TESTFLIGHT_SIGNING`), and install both profiles.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+	<key>signingCertificate</key><string>CERTIFICATE SHA-1</string>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>com.addisonk.CommitStandings.iOS</key><string>PROFILE UUID</string>
+		<key>com.addisonk.CommitStandings.iOS.LiveRank</key><string>PROFILE UUID</string>
+	</dict>
+</dict>
+</plist>
+```
+
+If the certificate has its own keychain, unlock it before running the script and lock it again
+after. The script runs the archive and the upload through the Mac's signing helper when it's
+installed (`TESTFLIGHT_SIGNING_SCOPE`), and stops before building when the keychain is locked. It
+takes its own turns in the `apple-session` queue for both, so don't wrap the script in a session: that
+would hold the queue while App Store Connect processes the build.
+
 ### TestFlight
 
 The iOS targets sign with the Digg Inc. team (`82P3N9JUM7`), set as `DEVELOPMENT_TEAM` on those
