@@ -377,7 +377,7 @@ need no bump.
 
 #### The year in review's soundtrack
 
-The story's drums and sound effects are licensed to one person, so the recording is never in this public repo and
+The story's sound effects are licensed to one person, so the recording is never in this public repo and
 `CommitStandingsiOS/Soundtrack/` is git-ignored. `testflight.sh` copies it into the build from
 `~/.config/committed/year-in-review.m4a` (or `COMMITTED_SOUNDTRACK`), stops if it isn't there or
 didn't reach the archive, and removes its copy once the archive is built. A build without it works the same and plays silently: that's what CI,
@@ -385,11 +385,10 @@ other checkouts and `--without-soundtrack` make. The Mac app is always silent, b
 runners build it.
 
 The master, the script that makes it and the license notes are in Addison's private Dropbox, under
-Video Production → Committed → Year in review. It's 42 seconds at 120 bpm: the
-38-second story and a tail for the share screen. Its bars and effects are timed to
+Video Production → Committed → Year in review. It's 42 seconds: the
+38-second story and a tail for the share screen. It has no music. Its effects are timed to
 `YearStoryTimeline` and the scenes, so a change to a part's length or its animation needs a new mix.
-Sounds used (Ocular Sounds): Pendulum's Soft Wilderness, Shake It, Athletes Unite, Fast Forward and
-Off Road loops, the last hit of Nomadica's In Pursuit, and interface effects from Vector.
+Sounds used: interface effects from Ocular Sounds' Vector pack.
 
 The App Store privacy label lists the GitHub username and the usernames of people on your board,
 linked to device identifiers, for app functionality (sent to the Committed relay).
